@@ -32,14 +32,15 @@ def load():
     for node in tree.body:
         if isinstance(node, (ast.Assign, ast.FunctionDef)) and (
                 (isinstance(node, ast.FunctionDef) and node.name == "keybind_lines")
-                or any(getattr(t, "id", "") in ("NORMAL_KEYS", "INSERT_KEYS") for t in getattr(node, "targets", []))):
+                or any(getattr(t, "id", "") in ("NORMAL_KEYS", "INSERT_KEYS", "ASK_KEYS", "ASK_INSERT_KEYS") for t in getattr(node, "targets", []))):
             exec(compile(ast.Module([node], []), str(DIALOG), "exec"), ns)
     return keys, ns
 
 
 def table(keys, ns):
     rows = ["| Key | Mode | Action |", "|---|---|---|"]
-    for mode, bs in (("normal", ns["NORMAL_KEYS"]), ("insert", ns["INSERT_KEYS"])):
+    for mode, bs in (("normal", ns["NORMAL_KEYS"]), ("insert", ns["INSERT_KEYS"]),
+                     ("question, normal", ns["ASK_KEYS"]), ("question, insert", ns["ASK_INSERT_KEYS"])):
         for b in bs:
             if not b.hidden and b.desc:
                 rows.append(f"| `{keys.spell(b.seq)}` | {mode} | {b.desc} |")

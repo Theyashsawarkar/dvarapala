@@ -28,6 +28,7 @@ Usage (any agent that can run a shell command):
 
     dvarapala --why "Reload udev rules" --cmd "udevadm control --reload"   # one-off form
     dvarapala --as user --cwd ~/project --why "Push the branch" --cmd "git push"
+    dvarapala <<<'{"questions": [...]}'   # ask the user (see --schema "ask"), on the laptop and phone
     dvarapala --schema     # request/result format (JSON Schema)
     dvarapala --mcp        # MCP server on stdio (tool: request_commands)
     dvarapala --serve      # one MCP server for every agent, on a socket
@@ -78,6 +79,7 @@ VERSION = "1.8.0"
 
 MAX_COMMANDS, MAX_CMD, MAX_WHY, MAX_REASON, MAX_REQUESTER, MAX_CWD = 50, 8000, 500, 2000, 80, 1024
 MAX_SECRETS, MAX_WHAT, MAX_PATH = 5, 80, 1024
+MAX_QUESTIONS, MAX_OPTIONS, MAX_QUESTION, MAX_HEADER, MAX_LABEL, MAX_DESC = 4, 6, 600, 30, 120, 400
 AS = ("root", "user")
 # Characters that can make displayed text differ from what runs: C0/C1
 # controls (except tab/newline), bidi overrides and isolates, zero-width.
@@ -119,6 +121,47 @@ SCHEMA = {
                              "description": "What it is, as the user knows it: 'Cloudflare DNS token'."},
                     "why": {"type": "string", "maxLength": MAX_WHY,
                             "description": "What it's for and where to get it, one line."}}}},
+        },
+    },
+    "ask": {
+        "type": "object", "required": ["questions"],
+        "description": "One to four questions for the user, each with its options.",
+        "properties": {
+            "requester": {"type": "string", "maxLength": MAX_REQUESTER,
+                          "description": "Who is asking, shown to the user (e.g. 'Claude Code')."},
+            "reason": {"type": "string", "maxLength": MAX_REASON,
+                       "description": "Optional context above the questions, in plain words."},
+            "questions": {"type": "array", "minItems": 1, "maxItems": MAX_QUESTIONS, "items": {
+                "type": "object", "required": ["question", "header", "options"],
+                "properties": {
+                    "question": {"type": "string", "maxLength": MAX_QUESTION,
+                                 "description": "The whole question, ending with '?'."},
+                    "header": {"type": "string", "maxLength": MAX_HEADER,
+                               "description": "A short label for it (one to three words): 'Database'."},
+                    "multiSelect": {"type": "boolean", "default": False,
+                                    "description": "true: the user may pick several options."},
+                    "options": {"type": "array", "minItems": 2, "maxItems": MAX_OPTIONS, "items": {
+                        "type": "object", "required": ["label"],
+                        "properties": {
+                            "label": {"type": "string", "maxLength": MAX_LABEL,
+                                      "description": "The choice, a few words. End it with ' (Recommended)' "
+                                                     "for the one you recommend, listed first."},
+                            "description": {"type": "string", "maxLength": MAX_DESC,
+                                            "description": "What choosing it means, one line."}}}}}}},
+        },
+    },
+    "answer": {
+        "type": "object",
+        "properties": {
+            "status": {"enum": ["answered", "dismissed", "timeout", "error"]},
+            "by": {"enum": ["laptop", "phone"]},
+            "message": {"type": "string"},
+            "answers": {"type": "array", "items": {"type": "object", "properties": {
+                "question": {"type": "string"}, "header": {"type": "string"},
+                "picked": {"type": "array", "items": {"type": "string"},
+                           "description": "The labels of the options picked."},
+                "text": {"type": ["string", "null"],
+                         "description": "The user's own words, if they typed any."}}}},
         },
     },
     "result": {
@@ -225,6 +268,58 @@ def validate_secrets(secrets):
     return clean
 
 
+def validate_ask(req):
+    """A checked question request: {"kind": "ask", requester, reason, questions}."""
+    if not isinstance(req, dict):
+        raise BadRequest("the request must be a JSON object")
+    qs = req.get("questions")
+    if not isinstance(qs, list) or not 1 <= len(qs) <= MAX_QUESTIONS:
+        raise BadRequest(f"'questions' must be a list of 1 to {MAX_QUESTIONS}")
+
+    def text(v, where, limit, required=True):
+        if v is None and not required:
+            return ""
+        if not isinstance(v, str) or (required and not v.strip()):
+            raise BadRequest(f"{where} needs a non-empty string")
+        if len(v) > limit:
+            raise BadRequest(f"{where} is too long ({limit} chars)")
+        if HIDDEN.search(v.replace("\n", " ")):
+            raise BadRequest(f"{where} contains control or invisible characters")
+        return v.strip()
+
+    out = []
+    for i, q in enumerate(qs):
+        if not isinstance(q, dict):
+            raise BadRequest(f"questions[{i}] must be an object")
+        opts = q.get("options")
+        if not isinstance(opts, list) or not 2 <= len(opts) <= MAX_OPTIONS:
+            raise BadRequest(f"questions[{i}].options must be a list of 2 to {MAX_OPTIONS}")
+        options = []
+        for j, o in enumerate(opts):
+            if not isinstance(o, dict):
+                raise BadRequest(f"questions[{i}].options[{j}] must be an object")
+            options.append({"label": text(o.get("label"), f"questions[{i}].options[{j}].label", MAX_LABEL),
+                            "description": text(o.get("description"), f"questions[{i}].options[{j}].description",
+                                                MAX_DESC, required=False)})
+        if len({o["label"] for o in options}) != len(options):
+            raise BadRequest(f"questions[{i}] has two options with the same label")
+        multi = q.get("multiSelect", False)
+        if not isinstance(multi, bool):
+            raise BadRequest(f"questions[{i}].multiSelect must be true or false")
+        out.append({"question": text(q.get("question"), f"questions[{i}].question", MAX_QUESTION),
+                    "header": text(q.get("header"), f"questions[{i}].header", MAX_HEADER),
+                    "multiSelect": multi, "options": options})
+    clean = {"kind": "ask", "questions": out, "commands": [], "secrets": []}
+    for field, limit in (("requester", MAX_REQUESTER), ("reason", MAX_REASON)):
+        v = req.get(field, "")
+        if not isinstance(v, str) or len(v) > limit:
+            raise BadRequest(f"'{field}' must be a string of at most {limit} chars")
+        if HIDDEN.search(v.replace("\n", " ")):
+            raise BadRequest(f"'{field}' contains control or invisible characters")
+        clean[field] = v.strip()
+    return clean
+
+
 def session_env(wayland=None):
     """The graphical session the dialog must appear on: the agent's display
     (its environment, or its pranali hello's) when it's one of this user's,
@@ -272,7 +367,13 @@ def request(req, wayland=None):
     p = subprocess.run(cmd, capture_output=True, text=True)
     if p.returncode != 0:
         raise BadRequest(f"couldn't start the approval window: {p.stderr.strip()}")
-    if shutil.which("notify-send"):
+    if shutil.which("notify-send") and req.get("kind") == "ask":
+        first = req["questions"][0]["question"]
+        subprocess.run(["notify-send", "-a", "dvarapala", "-u", "critical", "-i", "dialog-question",
+                        f"{req.get('requester') or 'An AI agent'} asks you",
+                        first if len(req["questions"]) == 1 else f"{first} (and {len(req['questions']) - 1} more)"],
+                       capture_output=True)
+    elif shutil.which("notify-send"):
         subprocess.run(["notify-send", "-a", "dvarapala", "-u", "critical", "-i", "security-high",
                         "Root access requested" if any(c["as"] == "root" for c in req["commands"])
                         else "A secret requested" if not req["commands"] else "Approval requested",
@@ -290,7 +391,7 @@ def request(req, wayland=None):
                 time.sleep(0.5)  # the result may land just as the unit stops
                 if os.path.exists(result_path):
                     continue
-                return {"id": rid, "status": "error", "results": [],
+                return {"id": rid, "status": "error", "results": [], "answers": [],
                         "message": f"the approval window exited without a result (journalctl --user -u {unit})"}
             time.sleep(0.25)
     finally:
@@ -319,6 +420,8 @@ def summary(commands):
 
 def exit_code(result):
     st = result.get("status")
+    if st in ("answered", "dismissed"):
+        return 0 if st == "answered" else 3
     if st != "completed":
         return 2 if st == "error" else 3
     states = [r.get("state") for r in result.get("results", [])]
@@ -350,9 +453,25 @@ MCP_TOOL = {
         "file (0600) before your commands run, and you only learn whether it was saved."),
     "inputSchema": SCHEMA["request"],
 }
+ASK_TOOL = {
+    "name": "ask_user",
+    "title": "Ask the user questions (on the laptop and the phone)",
+    "description": (
+        "Ask the user one to four questions, each with 2 to 6 options, when you need their decision "
+        "(a choice between approaches, a preference, a missing requirement). Use this instead of a "
+        "built-in question tool. The questions open in a window on the laptop and on the user's phone "
+        "(through ekatva) at the same time; the first answer wins. Each question is pick-one, or "
+        "pick-several with multiSelect; the user can always type their own answer instead of, or "
+        "with, the options. Put the option you recommend first and end its label with ' (Recommended)'. "
+        "Blocks until the user answers (up to 10 minutes). Returns status 'answered' with, per "
+        "question, the labels picked and any words typed ('text'); 'dismissed' when the user closed "
+        "it without answering, 'timeout' when nobody answered: then ask in the chat or carry on with "
+        "the safest choice, and say so."),
+    "inputSchema": SCHEMA["ask"],
+}
 # The 1.x name, kept so existing setups work: the same tool.
 MCP_TOOLS = [MCP_TOOL, {**MCP_TOOL, "name": "request_root_commands",
-                        "title": "Run commands as root (old name of request_commands)"}]
+                        "title": "Run commands as root (old name of request_commands)"}, ASK_TOOL]
 
 
 class Session:
@@ -373,13 +492,14 @@ class Session:
             except (OSError, ValueError):
                 pass   # the agent went away; the window and the commands carry on
 
-    def call(self, msg_id, args):
+    def call(self, msg_id, args, tool="request_commands"):
         try:
-            res = request(validate(args or {}), wayland=self.wayland)
+            ask = tool == "ask_user"
+            res = request(validate_ask(args or {}) if ask else validate(args or {}), wayland=self.wayland)
             self.send({"jsonrpc": "2.0", "id": msg_id, "result": {
                 "content": [{"type": "text", "text": json.dumps(res, indent=2)}],
                 "structuredContent": res,
-                "isError": res.get("status") != "completed"}})
+                "isError": res.get("status") not in (("answered", "dismissed") if ask else ("completed",))}})
         except BadRequest as e:
             self.send({"jsonrpc": "2.0", "id": msg_id, "result": {
                 "content": [{"type": "text", "text": f"Bad request: {e}"}], "isError": True}})
@@ -420,7 +540,9 @@ class Session:
                 "serverInfo": {"name": "dvarapala", "version": VERSION},
                 "instructions": "Use request_commands for anything that needs root on this machine "
                                 "(as 'root'), or that you can't run yourself (as 'user'), instead of "
-                                "asking the user to paste commands into a terminal."}})
+                                "asking the user to paste commands into a terminal. Use ask_user to ask "
+                                "the user a question with options (it reaches their laptop and phone), "
+                                "instead of a built-in question tool."}})
         elif method == "ping":
             send({"jsonrpc": "2.0", "id": msg_id, "result": {}})
         elif method == "tools/list":
@@ -438,7 +560,8 @@ class Session:
                 return
             with self.busy:
                 self.calls += 1
-            threading.Thread(target=self.call, args=(msg_id, params.get("arguments")), daemon=True).start()
+            threading.Thread(target=self.call, args=(msg_id, params.get("arguments"), params.get("name")),
+                             daemon=True).start()
         else:
             send({"jsonrpc": "2.0", "id": msg_id, "error": {"code": -32601, "message": f"no method {method}"}})
 
@@ -694,7 +817,9 @@ def main():
                 raise BadRequest(f"not valid JSON: {e}")
         if a.requester is not None and isinstance(raw, dict):
             raw["requester"] = a.requester
-        result = request(validate(raw))
+        # A JSON request with "questions" is a question for the user (ask_user).
+        ask = isinstance(raw, dict) and "questions" in raw
+        result = request(validate_ask(raw) if ask else validate(raw))
     except BadRequest as e:
         result = {"status": "error", "message": str(e), "results": []}
     print(json.dumps(result, indent=2))

@@ -91,7 +91,7 @@ class Interface(unittest.TestCase):
         r = subprocess.run([sys.executable, BIN, "--mcp", "--in-process"], input="".join(json.dumps(m) + "\n" for m in msgs),
                            capture_output=True, text=True, timeout=20)
         tools = json.loads(r.stdout.splitlines()[1])["result"]["tools"]
-        self.assertEqual([t["name"] for t in tools], ["request_commands", "request_root_commands"])
+        self.assertEqual([t["name"] for t in tools], ["request_commands", "request_root_commands", "ask_user"])
 
     def test_version(self):
         r = subprocess.run([sys.executable, BIN, "--version"], capture_output=True, text=True, timeout=20)
@@ -100,3 +100,23 @@ class Interface(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AskValidation(unittest.TestCase):
+    """ask_user's questions are checked before any window opens."""
+    OK = {"question": "Which?", "header": "Pick", "options": [{"label": "a"}, {"label": "b"}]}
+
+    def rejected(self, request, words):
+        code, out = run(request)
+        self.assertEqual(code, 2, out)
+        self.assertEqual(out["status"], "error")
+        self.assertIn(words, out["message"])
+
+    def test_bad_questions(self):
+        self.rejected({"questions": []}, "1 to 4")
+        self.rejected({"questions": [self.OK] * 5}, "1 to 4")
+        self.rejected({"questions": [{**self.OK, "options": [{"label": "a"}]}]}, "2 to 6")
+        self.rejected({"questions": [{**self.OK, "options": [{"label": "a"}, {"label": "a"}]}]}, "same label")
+        self.rejected({"questions": [{**self.OK, "header": "x" * 31}]}, "too long")
+        self.rejected({"questions": [{**self.OK, "question": "a‮b"}]}, "invisible")
+        self.rejected({"questions": [{**self.OK, "multiSelect": "yes"}]}, "true or false")

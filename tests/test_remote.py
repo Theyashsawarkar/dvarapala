@@ -104,3 +104,26 @@ class Bridge(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ParseAskAnswer(unittest.TestCase):
+    """A question's answer from the phone (ask_user)."""
+    QS = [{"multiSelect": False, "options": [{"label": "a"}, {"label": "b"}]},
+          {"multiSelect": True, "options": [{"label": "x"}, {"label": "y"}, {"label": "z"}]}]
+
+    def test_picks_and_words(self):
+        got = remote.parse_ask_answer(answer(answers=[{"picks": [1], "text": None},
+                                                      {"picks": [2, 0, 9], "text": "  and w  "}]), self.QS)
+        self.assertEqual(got, {"answers": [{"picks": [1], "text": None}, {"picks": [0, 2], "text": "and w"}]})
+
+    def test_dismissed(self):
+        self.assertEqual(remote.parse_ask_answer(answer(approve=False), self.QS), {"dismissed": True})
+
+    def test_rejects_malformed(self):
+        for bad in [answer(answers=[{"picks": [0]}]),                                  # one short
+                    answer(answers=[{"picks": [0, 1]}, {"picks": [0]}]),                # two in pick-one
+                    answer(answers=[{"picks": []}, {"picks": [0]}]),                    # nothing for one
+                    answer(answers=[{"picks": [True]}, {"picks": [0]}]),
+                    answer(answers=[{"picks": [0], "text": 5}, {"picks": [0]}]),
+                    "not json"]:
+            self.assertIsNone(remote.parse_ask_answer(bad, self.QS), bad)

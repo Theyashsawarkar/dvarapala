@@ -54,6 +54,50 @@ def parse_answer(line, n_commands, root=None):
     return {"approve": True, "allow": allow, "password": pw}
 
 
+MAX_TEXT = 2000
+
+
+def parse_ask_answer(line, questions):
+    """A validated answer to a question (dvarapala's ask_user), or None.
+
+    {"t": "answer", "answers": [{"picks": [option indexes], "text": str|None}, ...]}
+    one per question, in order; or {"t": "answer", "approve": false}: dismissed.
+    `questions`: the asked ones ({"multiSelect", "options"}). Each answer needs
+    a pick or words; a pick-one question takes at most one pick.
+    Returns {"dismissed": True} or {"answers": [{"picks": [...], "text": str|None}]}.
+    """
+    try:
+        msg = json.loads(line)
+    except ValueError:
+        return None
+    if not isinstance(msg, dict) or msg.get("t") != "answer":
+        return None
+    if msg.get("approve") is False:
+        return {"dismissed": True}
+    answers = msg.get("answers")
+    if not isinstance(answers, list) or len(answers) != len(questions):
+        return None
+    out = []
+    for a, q in zip(answers, questions):
+        if not isinstance(a, dict):
+            return None
+        picks = a.get("picks", [])
+        if not isinstance(picks, list) or not all(isinstance(i, int) and not isinstance(i, bool) for i in picks):
+            return None
+        n = len(q.get("options") or [])
+        picks = sorted({i for i in picks if 0 <= i < n})
+        text = a.get("text")
+        if text is not None and not isinstance(text, str):
+            return None
+        text = (text or "").replace("\0", "").strip()[:MAX_TEXT] or None
+        if not q.get("multiSelect") and len(picks) > 1:
+            return None
+        if not picks and not text:
+            return None
+        out.append({"picks": picks, "text": text})
+    return {"answers": out}
+
+
 class Remote:
     """One request's line to ekatva, if it's running; harmless if not."""
 
@@ -66,10 +110,10 @@ class Remote:
         return self.sock is not None
 
     @classmethod
-    def start(cls, request, on_answer, path=None, root=None):
+    def start(cls, request, on_answer, path=None, root=None, parse=None):
         """Connects and sends the request; `on_answer(answer)` is called from
         a background thread for each valid answer (`root`: see
-        parse_answer). Never raises."""
+        parse_answer; `parse(line)`: another parser, for a question). Never raises."""
         try:
             s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             s.settimeout(2)
@@ -80,10 +124,11 @@ class Remote:
         r = cls(s)
         r.send({"t": "request", "v": 1, **request})
         n = len(request.get("commands") or []) or 1
-        threading.Thread(target=r._read, args=(on_answer, n, root), daemon=True).start()
+        parse = parse or (lambda line: parse_answer(line, n, root))
+        threading.Thread(target=r._read, args=(on_answer, parse), daemon=True).start()
         return r
 
-    def _read(self, on_answer, n, root=None):
+    def _read(self, on_answer, parse):
         buf = b""
         try:
             while True:
@@ -95,7 +140,7 @@ class Remote:
                     return self.close()
                 while b"\n" in buf:
                     line, buf = buf.split(b"\n", 1)
-                    answer = parse_answer(line.decode("utf-8", "replace"), n, root)
+                    answer = parse(line.decode("utf-8", "replace"))
                     if answer:
                         on_answer(answer)
         except (OSError, AttributeError):

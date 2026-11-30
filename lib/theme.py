@@ -59,6 +59,23 @@ window.elevate {
 .elevate .foot { padding: 9px 16px; border-top: 1px solid alpha(@text, 0.06); background-color: alpha(@crust, 0.25); }
 .elevate .hint { color: @muted; font-family: "JetBrainsMono Nerd Font", monospace; font-size: 11px; }
 .elevate .countdown { color: @warn; font-size: 11.5px; }
+/* A question (ask_user): each option a card; picked ones in the accent. */
+.elevate .question { color: @text; font-size: 15px; font-weight: 600; }
+.elevate .opt { background-color: alpha(@text, 0.04); border: 1px solid alpha(@text, 0.08);
+  border-radius: 16px; padding: 8px 12px; }
+.elevate .opt.cursor { box-shadow: inset 0 0 0 1px @accent; }
+.elevate .opt.on { border-color: alpha(@accent, 0.7); background-color: alpha(@accent, 0.08); }
+.elevate .opt .label { color: @text; font-weight: 600; font-size: 13.5px; }
+.elevate .opt .desc { color: @subtext; font-size: 12.5px; }
+.elevate .rec { background-color: alpha(@accent, 0.15); color: @accent; border-radius: 999px;
+  padding: 1px 8px; font-size: 10.5px; font-weight: 700; }
+.elevate .mark { font-family: "JetBrainsMono Nerd Font", monospace; font-size: 18px; color: @muted; }
+.elevate .mark.on { color: @accent; }
+.elevate button.stepper { padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  background: transparent; border: 1px solid alpha(@text, 0.08); color: @subtext; box-shadow: none; }
+.elevate button.stepper.here { background-color: alpha(@text, 0.08); border-color: alpha(@text, 0.16); color: @text; }
+.elevate button.stepper.done { color: @ok; }
+.elevate .key { font-family: "JetBrainsMono Nerd Font", monospace; color: @muted; font-size: 11.5px; }
 """
 
 # Vayu's own colours (Catppuccin Mocha): used when there's no varna theme,

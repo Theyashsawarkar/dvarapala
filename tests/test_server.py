@@ -80,7 +80,7 @@ class Shared(Base):
         self.assertEqual(json.loads(f.readline()), {"pranali": 1, "ok": True})
         init, tools, bad = self.ask(f, INIT, LIST, BAD)
         self.assertEqual(init["result"]["serverInfo"]["name"], "dvarapala")
-        self.assertEqual([t["name"] for t in tools["result"]["tools"]], ["request_commands", "request_root_commands"])
+        self.assertEqual([t["name"] for t in tools["result"]["tools"]], ["request_commands", "request_root_commands", "ask_user"])
         self.assertTrue(bad["result"]["isError"])
         self.assertIn("needs a 'why'", bad["result"]["content"][0]["text"])
         c.close()

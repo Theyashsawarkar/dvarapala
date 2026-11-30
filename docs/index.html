@@ -27,7 +27,7 @@
 <p class="lead">Let AI agents ask for root commands, and run only the ones you approve.</p>
 <figure class="shloka"><p lang="sa">मोक्षद्वारे द्वारपालाश्चत्वारः परिकीर्तिताः ।<br>शमो विचारः सन्तोषश्चतुर्थः साधुसङ्गमः ॥</p><figcaption>Four guardians stand at the door of freedom: calm, thinking it through, contentment and good company. <cite>Yoga Vāsiṣṭha 2.11.59</cite></figcaption></figure>
 <div class="cta"><a class="btn primary" href="#install">Install</a><a class="btn" href="https://github.com/Theyashsawarkar/dvarapala">Source on GitHub</a><a class="btn" href="changelog.html">What's new in v1.8.0</a></div>
-<div class="meta"><span><b>v1.8.0</b> latest</span><span><b>11</b> releases</span><span><b>12</b> decisions recorded</span><span><b>MIT</b> license</span></div>
+<div class="meta"><span><b>v1.8.0</b> latest</span><span><b>11</b> releases</span><span><b>13</b> decisions recorded</span><span><b>MIT</b> license</span></div>
 </header>
 <figure class="shot"><img src="assets/screenshots/window.png" alt="The approval window: a Root access pill and Claude Code's request in the top bar, each command as a card with its reason and a checkbox, the password field with Deny and Run, and the keys in the footer" fetchpriority="high"></figure>
 <div class="wrap"><aside class="toc"><b>On this page</b><a class="l2" href="#features">Features</a><a class="l2" href="#install">Install</a><a class="l2" href="#what-you-see">What you see</a><a class="l2" href="#for-agents-sending-a-request">For agents: sending a request</a><a class="l3" href="#asking-for-a-secret">Asking for a secret</a><a class="l2" href="#for-agents-reading-the-result">For agents: reading the result</a><a class="l2" href="#for-agents-over-mcp">For agents: over MCP</a><a class="l2" href="#telling-your-agent-about-it">Telling your agent about it</a><a class="l2" href="#whats-recorded">What&#x27;s recorded</a><a class="l2" href="#security">Security</a><a class="l2" href="#how-it-works">How it works</a><a class="l2" href="#troubleshooting">Troubleshooting</a><a class="l2" href="#contributing">Contributing</a><a class="l2" href="#license">License</a></aside><article>
@@ -69,6 +69,23 @@ git -C ~/.local/share/dvarapala pull &amp;&amp; ~/.local/share/dvarapala/install
 | `Enter` | insert | Run the selected commands |
 | `Esc` | insert | Enter normal mode on the commands (Esc again denies) |
 | `Ctrl+h` | insert | Hide the approval window (unanswered) |
+| `j` | question, normal | Move to the next option |
+| `k` | question, normal | Move to the previous option |
+| `g g` | question, normal | Jump to the first option |
+| `G` | question, normal | Jump to the last option |
+| `x` | question, normal | Pick the focused option (or untick it in a pick-several question) |
+| `Space` | question, normal | Pick the focused option (as x) |
+| `1` | question, normal | Pick option 1 (2 to 9 pick those) |
+| `l` | question, normal | Go to the next question |
+| `h` | question, normal | Go back to the previous question |
+| `i` | question, normal | Type your own answer to this question |
+| `Enter` | question, normal | Next question (Send on the last) |
+| `q` | question, normal | Dismiss the questions (unanswered) |
+| `Esc` | question, normal | Dismiss the questions (unanswered) |
+| `Ctrl+h` | question, normal | Hide the question window (unanswered, it stays open on the phone until it expires) |
+| `Enter` | question, insert | Next question (Send on the last) |
+| `Esc` | question, insert | Enter normal mode on the options (Esc again dismisses) |
+| `Ctrl+h` | question, insert | Hide the question window (unanswered) |
 <!-- end keys -->
 <p>Closing the window, Deny or Esc means nothing runs. Three wrong passwords end the request. A request nobody answers expires after 10 minutes.</p>
 <h2 id="for-agents-sending-a-request"><a class="anchor" href="#for-agents-sending-a-request">#</a>For agents: sending a request</h2>

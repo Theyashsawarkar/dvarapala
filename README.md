@@ -163,6 +163,23 @@ password field goes back to the cards, `Esc` on the cards denies.
 | `Enter` | insert | Run the selected commands |
 | `Esc` | insert | Enter normal mode on the commands (Esc again denies) |
 | `Ctrl+h` | insert | Hide the approval window (unanswered) |
+| `j` | question, normal | Move to the next option |
+| `k` | question, normal | Move to the previous option |
+| `g g` | question, normal | Jump to the first option |
+| `G` | question, normal | Jump to the last option |
+| `x` | question, normal | Pick the focused option (or untick it in a pick-several question) |
+| `Space` | question, normal | Pick the focused option (as x) |
+| `1` | question, normal | Pick option 1 (2 to 9 pick those) |
+| `l` | question, normal | Go to the next question |
+| `h` | question, normal | Go back to the previous question |
+| `i` | question, normal | Type your own answer to this question |
+| `Enter` | question, normal | Next question (Send on the last) |
+| `q` | question, normal | Dismiss the questions (unanswered) |
+| `Esc` | question, normal | Dismiss the questions (unanswered) |
+| `Ctrl+h` | question, normal | Hide the question window (unanswered, it stays open on the phone until it expires) |
+| `Enter` | question, insert | Next question (Send on the last) |
+| `Esc` | question, insert | Enter normal mode on the options (Esc again dismisses) |
+| `Ctrl+h` | question, insert | Hide the question window (unanswered) |
 <!-- end keys -->
 
 Closing the window, Deny or Esc means nothing runs. Three wrong passwords

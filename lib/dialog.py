@@ -39,6 +39,23 @@ next to this file, vendored); scripts/keybinds.py writes these lines:
 # keybind: Dvarapala/root approval:insert | Enter | Run the selected commands
 # keybind: Dvarapala/root approval:insert | Esc | Enter normal mode on the commands (Esc again denies)
 # keybind: Dvarapala/root approval:insert | Ctrl+h | Hide the approval window (unanswered)
+# keybind: Dvarapala/question:normal | j | Move to the next option
+# keybind: Dvarapala/question:normal | k | Move to the previous option
+# keybind: Dvarapala/question:normal | g g | Jump to the first option
+# keybind: Dvarapala/question:normal | G | Jump to the last option
+# keybind: Dvarapala/question:normal | x | Pick the focused option (or untick it in a pick-several question)
+# keybind: Dvarapala/question:normal | Space | Pick the focused option (as x)
+# keybind: Dvarapala/question:normal | 1 | Pick option 1 (2 to 9 pick those)
+# keybind: Dvarapala/question:normal | l | Go to the next question
+# keybind: Dvarapala/question:normal | h | Go back to the previous question
+# keybind: Dvarapala/question:normal | i | Type your own answer to this question
+# keybind: Dvarapala/question:normal | Enter | Next question (Send on the last)
+# keybind: Dvarapala/question:normal | q | Dismiss the questions (unanswered)
+# keybind: Dvarapala/question:normal | Esc | Dismiss the questions (unanswered)
+# keybind: Dvarapala/question:normal | Ctrl+h | Hide the question window (unanswered, it stays open on the phone until it expires)
+# keybind: Dvarapala/question:insert | Enter | Next question (Send on the last)
+# keybind: Dvarapala/question:insert | Esc | Enter normal mode on the options (Esc again dismisses)
+# keybind: Dvarapala/question:insert | Ctrl+h | Hide the question window (unanswered)
 # --- end keybindings ---
 """
 import ctypes
@@ -154,6 +171,32 @@ INSERT_KEYS = [
     Bind("<C-h>", "", "Hide the approval window (unanswered)", mode="insert"),
 ]
 
+# The question window (ask_user): the same small grammar, on the options.
+ASK_KEYS = [
+    Bind("j", "move:1", "Move to the next option"),
+    Bind("k", "move:-1", "Move to the previous option"),
+    Bind("<Down>", "move:1", hidden=True), Bind("<Up>", "move:-1", hidden=True),
+    Bind("gg", "first", "Jump to the first option"),
+    Bind("G", "last", "Jump to the last option"),
+    Bind("x", "toggle", "Pick the focused option (or untick it in a pick-several question)"),
+    Bind(" ", "toggle", "Pick the focused option (as x)"),
+    Bind("1", "pick:1", "Pick option 1 (2 to 9 pick those)"),
+    *(Bind(str(n), f"pick:{n}", hidden=True) for n in range(2, 10)),
+    Bind("l", "step:1", "Go to the next question"),
+    Bind("h", "step:-1", "Go back to the previous question"),
+    Bind("<Right>", "step:1", hidden=True), Bind("<Left>", "step:-1", hidden=True),
+    Bind("i", "type", "Type your own answer to this question"),
+    Bind("<CR>", "next", "Next question (Send on the last)"),
+    Bind("q", "dismiss", "Dismiss the questions (unanswered)"),
+    Bind("<Esc>", "dismiss", "Dismiss the questions (unanswered)"),
+    Bind("<C-h>", "hide", "Hide the question window (unanswered, it stays open on the phone until it expires)"),
+]
+ASK_INSERT_KEYS = [
+    Bind("<CR>", "", "Next question (Send on the last)", mode="insert"),
+    Bind("<Esc>", "", "Enter normal mode on the options (Esc again dismisses)", mode="insert"),
+    Bind("<C-h>", "", "Hide the question window (unanswered)", mode="insert"),
+]
+
 
 def gtk_handles(tok, keymap):
     """Keys NORMAL mode leaves to GTK: Tab / Shift+Tab move the focus (to
@@ -164,7 +207,9 @@ def gtk_handles(tok, keymap):
 
 def keybind_lines():
     return keys.annotations("Dvarapala", [("root approval", "normal", NORMAL_KEYS),
-                                          ("root approval", "insert", INSERT_KEYS)])
+                                          ("root approval", "insert", INSERT_KEYS),
+                                          ("question", "normal", ASK_KEYS),
+                                          ("question", "insert", ASK_INSERT_KEYS)])
 CSS, FALLBACK, contrast, theme, theme_css = _theme.CSS, _theme.FALLBACK, _theme.contrast, _theme.theme, _theme.theme_css
 
 
@@ -201,6 +246,13 @@ class Request:
         # (path, what, why): typed in here, saved before any command runs.
         self.secrets = [(str(x["path"]), str(x.get("what") or "a secret")[:80], str(x.get("why") or "")[:500])
                         for x in data.get("secrets") or []][:5]
+        # A question (ask_user) instead of commands: checked by dvarapala already.
+        self.kind = "ask" if data.get("kind") == "ask" else "commands"
+        self.questions = [{"question": str(q["question"])[:600], "header": str(q.get("header") or "")[:30],
+                           "multiSelect": q.get("multiSelect") is True,
+                           "options": [{"label": str(o["label"])[:120], "description": str(o.get("description") or "")[:400]}
+                                       for o in q.get("options") or []][:6]}
+                          for q in data.get("questions") or []][:4] if self.kind == "ask" else []
 
 
 def wants(req):
@@ -241,6 +293,8 @@ class ElevateWindow(Adw.ApplicationWindow):
         self.req, self.outdir = req, outdir
         self.started = time.monotonic()
         self.attempts = 0
+        # Who is answering: "laptop" (this window) or "phone" (through ekatva).
+        self.answer_from = "laptop"
         self.done = False          # result written
         self.running = False
         self.results = [{"index": i, "command": c, "why": w, "as": who, "cwd": cwd,
@@ -605,6 +659,7 @@ class ElevateWindow(Adw.ApplicationWindow):
         if self.done or self.running:
             return False
         if not answer["approve"]:
+            self.answer_from = "phone"
             self.finish_denied("denied", "Denied on the phone.")
             return False
         for i, check in enumerate(self.checks):
@@ -612,13 +667,14 @@ class ElevateWindow(Adw.ApplicationWindow):
         if answer["password"] is not None:
             self.password.set_text(answer["password"])
         answer["password"] = None
-        self.on_run()
+        self.on_run(by="phone")
         return False
 
     # ---- running ---------------------------------------------------------
-    def on_run(self):
+    def on_run(self, by="laptop"):
         if self.running or self.done or not (self.selected() or self.secrets_given()):
             return
+        self.answer_from = by
         pw = self.password.get_text()
         self.running = True
         # Move focus off the password field before disabling it: disabling the
@@ -632,6 +688,8 @@ class ElevateWindow(Adw.ApplicationWindow):
             self.password.set_text("")
             self.start_run(None)
             return
+        # The phone shows where it's being answered while the password is checked.
+        self.remote.send({"t": "checking", "by": by})
         threading.Thread(target=self.check_password, args=(pw,), daemon=True).start()
 
     def check_password(self, pw):
@@ -650,7 +708,7 @@ class ElevateWindow(Adw.ApplicationWindow):
             if self.attempts >= MAX_ATTEMPTS:
                 self.finish_denied("auth_failed", f"Wrong password {MAX_ATTEMPTS} times.")
                 return False
-            self.remote.send({"t": "wrong", "attempts": self.attempts})
+            self.remote.send({"t": "wrong", "attempts": self.attempts, "by": self.answer_from})
             self.error.set_label(f"Wrong password (attempt {self.attempts} of {MAX_ATTEMPTS}).")
             self.error.set_visible(True)
             for w in (*self.checks, self.password, self.deny_btn, *self.secret_entries):
@@ -675,9 +733,15 @@ class ElevateWindow(Adw.ApplicationWindow):
         given = [(i, secretfile.clean(e.get_text())) for i, e in enumerate(self.secret_entries)]
         for e in self.secret_entries:
             e.set_text("")
-        self.set_visible(False)
-        self.remote.send({"t": "done", "status": "approved"})
-        self.remote.close()
+        # The phone follows the run: who answered, what runs, then each result
+        # ("ran") and the end ("done"). Answered on the phone, this window
+        # stays and says so, so whoever is at the laptop sees what runs.
+        self.remote.send({"t": "answered", "by": self.answer_from, "allow": sorted(chosen)})
+        if self.answer_from == "phone":
+            self.error.set_label("Answered on your phone: running what it allowed.")
+            self.error.set_visible(True)
+        else:
+            self.set_visible(False)
         threading.Thread(target=self.run_all, args=(pw, chosen, given), daemon=True).start()
 
     def secrets_said(self):
@@ -801,6 +865,7 @@ class ElevateWindow(Adw.ApplicationWindow):
             r.update(state="ok" if code == 0 else "failed", exit_code=code, stdout=ev["stdout"],
                      stderr=ev["stderr"], duration=ev["duration"], timed_out=ev["timed_out"],
                      truncated=ev.get("truncated", False))
+        self.remote.send({"t": "ran", "index": i, "state": r["state"], "exit": r.get("exit_code")})
         return False
 
     # ---- result ----------------------------------------------------------
@@ -817,7 +882,7 @@ class ElevateWindow(Adw.ApplicationWindow):
             return
         self.done = True
         self.running = False
-        self.remote.send({"t": "done", "status": status})
+        self.remote.send({"t": "done", "status": status, "by": self.answer_from})
         self.remote.close()
         result = {"id": self.req.id, "status": status, "message": message,
                   "approved": [r["index"] for r in self.results if r["decision"] == "approved" and status == "completed"],
@@ -855,6 +920,409 @@ class ElevateWindow(Adw.ApplicationWindow):
         return False
 
 
+REC = " (recommended)"
+
+
+def plain(label):
+    """An option's label without its "(Recommended)" (shown as a tag instead)."""
+    return label[: -len(REC)] if label.lower().endswith(REC) else label
+
+
+class AskWindow(Adw.ApplicationWindow):
+    """An agent's questions (ask_user), one at a time like the phone: the
+    steps on top, the question, its options as cards (pick one, or several),
+    your own words under them, then Back and Next (Send on the last). The
+    same questions are on the phone, and the first answer wins. Nothing
+    runs: the answers go to the agent."""
+
+    def __init__(self, app, req, outdir, t=FALLBACK):
+        super().__init__(application=app, title=f"{req.requester} asks you")
+        self.req, self.outdir, self.t = req, outdir, t
+        self.started = time.monotonic()
+        self.done = False
+        self.answer_from = "laptop"
+        self.step = 0
+        self.cursor = 0
+        n = len(req.questions)
+        self.picks = [set() for _ in req.questions]
+        self.add_css_class("elevate")
+        self.set_default_size(640, -1)
+        self.set_resizable(False)
+        self.connect("close-request", self.on_close)
+        ctl = Gtk.EventControllerKey()
+        ctl.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        ctl.connect("key-pressed", self.on_key)
+        self.add_controller(ctl)
+
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        top = Gtk.Box(spacing=12)
+        top.add_css_class("topbar")
+        pill = Gtk.Box(spacing=7, valign=Gtk.Align.CENTER)
+        pill.add_css_class("mode")
+        pill.add_css_class("user")
+        glyph = Gtk.Label(label="\U000f0625")   # nf-md-help_circle_outline
+        glyph.add_css_class("glyph")
+        pill.append(glyph)
+        pill.append(Gtk.Label(label="A question" if n == 1 else f"{n} questions"))
+        top.append(pill)
+        who = Gtk.Label(label=req.requester, xalign=0)
+        who.add_css_class("requester")
+        top.append(who)
+        tl = Gtk.Label(label="asks you", xalign=0, hexpand=True)
+        tl.add_css_class("title")
+        top.append(tl)
+        outer.append(top)
+
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        body.add_css_class("body")
+        if req.reason:
+            r = Gtk.Label(label=req.reason, xalign=0, wrap=True, selectable=True)
+            r.add_css_class("reason")
+            body.append(r)
+
+        # The steps: one pill per question, a tick once it has an answer.
+        self.step_btns = []
+        if n > 1:
+            steps = Gtk.Box(spacing=6)
+            for i, q in enumerate(req.questions):
+                b = Gtk.Button(label=q["header"] or f"Question {i + 1}")
+                b.add_css_class("stepper")
+                b.connect("clicked", lambda *_a, i=i: self.go_to(i))
+                steps.append(b)
+                self.step_btns.append(b)
+            body.append(steps)
+
+        # Each question a page; one shows at a time, sliding between them.
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.SLIDE_LEFT_RIGHT,
+                               transition_duration=180, vhomogeneous=False, interpolate_size=True)
+        self.cards = []      # per question: [(card, mark)]
+        self.entries = []
+        for qi, q in enumerate(req.questions):
+            page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            head = Gtk.Label(xalign=0, label=(q["header"].upper() + "  ·  " if q["header"] else "")
+                             + ("PICK ANY" if q["multiSelect"] else "PICK ONE")
+                             + (f"  ·  {qi + 1} OF {n}" if n > 1 else ""))
+            head.add_css_class("section")
+            page.append(head)
+            ql = Gtk.Label(label=q["question"], xalign=0, wrap=True, selectable=True, margin_bottom=4)
+            ql.add_css_class("question")
+            page.append(ql)
+            row_cards = []
+            for oi, o in enumerate(q["options"]):
+                card = Gtk.Box(spacing=12)
+                card.add_css_class("opt")
+                mark = Gtk.Label(label="", valign=Gtk.Align.START)
+                mark.add_css_class("mark")
+                card.append(mark)
+                col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
+                line = Gtk.Box(spacing=8)
+                ll = Gtk.Label(label=plain(o["label"]), xalign=0, wrap=True)
+                ll.add_css_class("label")
+                line.append(ll)
+                if o["label"].lower().endswith(REC):
+                    b = Gtk.Label(label="Recommended", valign=Gtk.Align.CENTER)
+                    b.add_css_class("rec")
+                    line.append(b)
+                col.append(line)
+                if o["description"]:
+                    d = Gtk.Label(label=o["description"], xalign=0, wrap=True)
+                    d.add_css_class("desc")
+                    col.append(d)
+                card.append(col)
+                num = Gtk.Label(label=str(oi + 1), valign=Gtk.Align.START)
+                num.add_css_class("key")
+                card.append(num)
+                click = Gtk.GestureClick()
+                click.connect("released", lambda *_a, qi=qi, oi=oi: self.pick(qi, oi))
+                card.add_controller(click)
+                page.append(card)
+                row_cards.append((card, mark))
+            self.cards.append(row_cards)
+            e = Gtk.Entry(hexpand=True, margin_top=2,
+                          placeholder_text="Add your own…" if q["multiSelect"] else "Or type your own answer…")
+            e.connect("changed", lambda w, qi=qi: self.typed(qi, w))
+            e.connect("activate", lambda *_: self.next_or_send())
+            page.append(e)
+            self.entries.append(e)
+            self.stack.add_named(page, str(qi))
+        body.append(self.stack)
+
+        bottom = Gtk.Box(spacing=8, margin_bottom=8, margin_top=6)
+        self.back_btn = Gtk.Button(label="Dismiss")
+        self.back_btn.add_css_class("btn")
+        self.back_btn.connect("clicked", lambda *_: self.back_or_dismiss())
+        bottom.append(self.back_btn)
+        bottom.append(Gtk.Box(hexpand=True))
+        self.next_btn = Gtk.Button()
+        self.next_btn.add_css_class("btn")
+        self.next_btn.add_css_class("run")
+        self.next_btn.connect("clicked", lambda *_: self.next_or_send())
+        bottom.append(self.next_btn)
+        body.append(bottom)
+        outer.append(body)
+
+        foot = Gtk.Box(spacing=16)
+        foot.add_css_class("foot")
+        self.mode_label = Gtk.Label()
+        self.mode_label.add_css_class("hint")
+        self.mode_label.add_css_class("vimmode")
+        foot.append(self.mode_label)
+        for keys_, what in (("j k", "move"), ("x 1-9", "pick"), ("i", "type"), ("h l", "questions"),
+                            ("Enter", "next"), ("Esc", "dismiss")):
+            if keys_ == "h l" and n == 1:
+                continue
+            h = Gtk.Label(use_markup=True)
+            h.set_markup(f"{keycap(keys_, t)} {GLib.markup_escape_text(what)}")
+            h.add_css_class("hint")
+            foot.append(h)
+        self.remote = remote.Remote.start(
+            {"id": req.id, "kind": "ask", "via": "ask", "requester": req.requester, "reason": req.reason,
+             "questions": req.questions},
+            lambda answer: GLib.idle_add(self.remote_answer, answer),
+            parse=lambda line: remote.parse_ask_answer(line, req.questions))
+        if self.remote.connected:
+            h = Gtk.Label(label="also on your phone")
+            h.add_css_class("hint")
+            foot.append(h)
+        self.countdown = Gtk.Label(xalign=1, hexpand=True)
+        self.countdown.add_css_class("countdown")
+        foot.append(self.countdown)
+        outer.append(foot)
+        self.set_content(outer)
+
+        self.machine = keys.Machine()
+        self.keymap = keys.Keymap(ASK_KEYS)
+        self.refresh()
+        self.tick()
+        GLib.timeout_add_seconds(1, self.tick)
+        self.connect("notify::focus-widget", lambda *_: self.update_mode())
+        GLib.idle_add(lambda: self.focus_options() and False)
+
+    # ---- steps -------------------------------------------------------------
+    def answered(self, qi):
+        return bool(self.picks[qi] or self.entries[qi].get_text().strip())
+
+    def missing(self):
+        return [i for i in range(len(self.req.questions)) if not self.answered(i)]
+
+    def go_to(self, i):
+        if self.done or not 0 <= i < len(self.req.questions):
+            return
+        self.stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT if i > self.step
+                                       else Gtk.StackTransitionType.SLIDE_RIGHT)
+        self.step = i
+        self.stack.set_visible_child_name(str(i))
+        picked = sorted(self.picks[i])
+        self.cursor = picked[0] if picked else 0
+        self.focus_options()
+
+    def next_or_send(self):
+        if self.done:
+            return
+        last = self.step == len(self.req.questions) - 1
+        if not last:
+            self.go_to(self.step + 1)
+        elif self.missing():
+            self.go_to(self.missing()[0])
+        else:
+            self.send()
+
+    def back_or_dismiss(self):
+        if self.step > 0:
+            self.go_to(self.step - 1)
+        else:
+            self.finish("dismissed", "The user dismissed the questions.")
+
+    # ---- answers -------------------------------------------------------------
+    def pick(self, qi, oi):
+        if self.done:
+            return
+        q, p = self.req.questions[qi], self.picks[qi]
+        if q["multiSelect"]:
+            p.symmetric_difference_update({oi})
+        else:
+            p.clear()
+            p.add(oi)
+            self.entries[qi].set_text("")   # one answer each: an option or your words
+        self.cursor = oi
+        self.refresh()
+
+    def typed(self, qi, entry):
+        if entry.get_text().strip() and not self.req.questions[qi]["multiSelect"]:
+            self.picks[qi].clear()
+        self.refresh()
+
+    def refresh(self):
+        qn = len(self.req.questions)
+        for qi, row in enumerate(self.cards):
+            multi = self.req.questions[qi]["multiSelect"]
+            for oi, (card, mark) in enumerate(row):
+                on = oi in self.picks[qi]
+                (card.add_css_class if on else card.remove_css_class)("on")
+                here = qi == self.step and oi == self.cursor and not self.in_entry()
+                (card.add_css_class if here else card.remove_css_class)("cursor")
+                # nf-md-checkbox_marked / blank_outline, radiobox_marked / blank
+                mark.set_label(("\U000f0132" if on else "\U000f0131") if multi
+                               else ("\U000f043e" if on else "\U000f043d"))
+                (mark.add_css_class if on else mark.remove_css_class)("on")
+        for i, b in enumerate(self.step_btns):
+            q = self.req.questions[i]
+            b.set_label(("✓ " if self.answered(i) and i != self.step else f"{i + 1}  ")
+                        + (q["header"] or f"Question {i + 1}"))
+            for cls, on in (("here", i == self.step), ("done", self.answered(i) and i != self.step)):
+                (b.add_css_class if on else b.remove_css_class)(cls)
+        self.back_btn.set_label("Back" if self.step > 0 else "Dismiss")
+        last = self.step == qn - 1
+        missing = self.missing()
+        q = self.req.questions[self.step]
+        if not last:
+            self.next_btn.set_label("Next" if self.answered(self.step) else "Skip for now")
+        elif missing:
+            self.next_btn.set_label(f"Answer {len(missing)} more")
+        elif qn > 1:
+            self.next_btn.set_label("Send answers")
+        elif not q["multiSelect"] and len(self.picks[0]) == 1:
+            self.next_btn.set_label(f"Answer: {plain(q['options'][next(iter(self.picks[0]))]['label'])[:40]}")
+        elif q["multiSelect"]:
+            self.next_btn.set_label(f"Answer · {len(self.picks[0]) + bool(self.entries[0].get_text().strip())} chosen")
+        else:
+            self.next_btn.set_label("Send my answer")
+        self.next_btn.set_sensitive(not self.done)
+
+    def answers(self):
+        return [{"question": q["question"], "header": q["header"],
+                 "picked": [q["options"][i]["label"] for i in sorted(self.picks[qi])],
+                 "text": self.entries[qi].get_text().strip()[:2000] or None}
+                for qi, q in enumerate(self.req.questions)]
+
+    def send(self, by="laptop"):
+        if self.done or self.missing():
+            return
+        self.answer_from = by
+        self.finish("answered", f"Answered on the {by}.")
+
+    def remote_answer(self, answer):
+        if self.done:
+            return False
+        self.answer_from = "phone"
+        if answer.get("dismissed"):
+            self.finish("dismissed", "Dismissed on the phone.")
+            return False
+        for qi, a in enumerate(answer["answers"]):
+            self.picks[qi] = set(a["picks"])
+            self.entries[qi].set_text(a["text"] or "")
+        self.refresh()
+        self.send(by="phone")
+        return False
+
+    # ---- keys ----------------------------------------------------------------
+    def in_entry(self):
+        f = self.get_focus()
+        return any(f is e or (f is not None and f.is_ancestor(e)) for e in self.entries)
+
+    def update_mode(self):
+        self.mode_label.set_label("INSERT" if self.in_entry() else "NORMAL")
+        self.refresh()
+
+    def focus_options(self):
+        n = len(self.req.questions[self.step]["options"])
+        self.cursor = max(0, min(self.cursor, n - 1))
+        self.set_focus(None)
+        self.update_mode()
+
+    def on_key(self, _ctrl, keyval, _code, state):
+        name = Gdk.keyval_name(keyval) or ""
+        mods = set()
+        if state & Gdk.ModifierType.CONTROL_MASK:
+            mods.add("ctrl")
+        if state & Gdk.ModifierType.ALT_MASK:
+            mods.add("alt")
+        if state & Gdk.ModifierType.SHIFT_MASK:
+            mods.add("shift")
+        if keys.is_modifier(name):
+            return False
+        tok = keys.token(name, mods)
+        if tok == "<C-h>":
+            self.set_visible(False)
+            return True
+        if self.done:
+            return True
+        if self.in_entry():
+            if tok == "<Esc>":
+                self.focus_options()
+                return True
+            GLib.idle_add(self.update_mode)
+            return False   # typing, and Enter: activate = next / send
+        if tok is None:
+            return True
+        if gtk_handles(tok, self.keymap):
+            self.machine.reset()
+            return False
+        if tok in ("<CR>", " ") and self.get_focus() in (self.back_btn, self.next_btn, *self.step_btns):
+            return False
+        r = self.machine.feed(self.keymap, tok, counts=False)
+        if r.kind != "run":
+            return True
+        verb, _, arg = r.bind.action.partition(":")
+        n = len(self.req.questions[self.step]["options"])
+        if verb == "move":
+            self.cursor = max(0, min(self.cursor + int(arg), n - 1))
+            self.refresh()
+        elif verb == "first":
+            self.cursor = 0
+            self.refresh()
+        elif verb == "last":
+            self.cursor = n - 1
+            self.refresh()
+        elif verb == "toggle":
+            self.pick(self.step, self.cursor)
+        elif verb == "pick":
+            if int(arg) <= n:
+                self.pick(self.step, int(arg) - 1)
+        elif verb == "step":
+            self.go_to(self.step + int(arg))
+        elif verb == "type":
+            self.entries[self.step].grab_focus()
+            self.update_mode()
+        elif verb == "next":
+            self.next_or_send()
+        elif verb == "dismiss":
+            self.finish("dismissed", "The user dismissed the questions.")
+        return True
+
+    # ---- the end ---------------------------------------------------------------
+    def tick(self):
+        if self.done:
+            return False
+        left = EXPIRES_AFTER - int(time.monotonic() - self.started)
+        if left <= 0:
+            self.finish("timeout", f"No answer within {EXPIRES_AFTER // 60} minutes.")
+            return False
+        self.countdown.set_label(f"expires in {left // 60}:{left % 60:02d}")
+        return True
+
+    def finish(self, status, message):
+        if self.done:
+            return
+        self.done = True
+        self.remote.send({"t": "done", "status": status, "by": self.answer_from})
+        self.remote.close()
+        result = {"id": self.req.id, "status": status, "message": message,
+                  "answers": self.answers() if status == "answered" else []}
+        if status == "answered":
+            result["by"] = self.answer_from
+        try:
+            write_json_atomic(os.path.join(self.outdir, "result.json"), result)
+        except OSError as e:
+            print(f"dvarapala dialog: can't write the result: {e}", file=sys.stderr)
+        self.get_application().quit()
+
+    def on_close(self, *_):
+        if not self.done:
+            self.finish("dismissed", "The user closed the window.")
+        return False
+
+
 def main():
     harden()
     if len(sys.argv) != 2:
@@ -876,7 +1344,8 @@ def main():
     Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider,
                                               Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
     app = Adw.Application(application_id=APP_ID, flags=Gio.ApplicationFlags.NON_UNIQUE)
-    app.connect("activate", lambda a: ElevateWindow(a, req, outdir, t).present())
+    window = AskWindow if req.kind == "ask" else ElevateWindow
+    app.connect("activate", lambda a: window(a, req, outdir, t).present())
     app.run([])
     return 0
 
