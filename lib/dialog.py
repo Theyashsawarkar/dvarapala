@@ -66,6 +66,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 
 import gi
 
@@ -286,6 +287,61 @@ def keycap(keys, t):
             + GLib.markup_escape_text(keys) + " </span>")
 
 
+def shown(text):
+    """Text from the agent, as the window shows it: every control or format
+    character (escapes, bidi overrides that make text read backwards,
+    zero-width ones) made visible as \\u…, so what you read is what runs.
+    New lines and tabs in a command stay as they are."""
+    out = []
+    for c in str(text):
+        if c in "\n\t":
+            out.append(c)
+        elif unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp"):
+            out.append(f"\\u{ord(c):04x}")
+        else:
+            out.append(c)
+    return "".join(out)
+
+
+NOTIFY = "/usr/bin/notify-send"   # root-owned helpers only, never one from PATH
+GDBUS = "/usr/bin/gdbus"
+
+
+def spawn(argv):
+    """Starts a helper (gdbus, notify-send) and doesn't wait: the window's
+    main loop never blocks on the notification server, and the helper
+    outlives the window when it quits right after. Best effort."""
+    if not os.path.exists(argv[0]):
+        return
+    try:
+        subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        pass
+
+
+def close_notice(outdir, tries=0):
+    """Closes the "Approval requested" notification dvarapala posted for this
+    request (its id is in notice-id), once it's answered or over: it mustn't
+    stay on the laptop, nor its copy on the phone. dvarapala writes notice-id
+    just after the window starts, so an answer quicker than that looks again
+    for a few seconds (and dvarapala closes it too when the request ends)."""
+    try:
+        with open(os.path.join(outdir, "notice-id")) as f:
+            nid = int(f.read().strip())
+        os.remove(os.path.join(outdir, "notice-id"))
+    except FileNotFoundError:
+        if tries < 10:
+            GLib.timeout_add(300, lambda: close_notice(outdir, tries + 1) and False)
+        return False
+    except (OSError, ValueError):
+        return False
+    spawn([GDBUS, "call", "--session", "--dest", "org.freedesktop.Notifications",
+           "--object-path", "/org/freedesktop/Notifications",
+           "--method", "org.freedesktop.Notifications.CloseNotification", str(nid)])
+    return False
+
+
 class ElevateWindow(Adw.ApplicationWindow):
     def __init__(self, app, req, outdir, t=FALLBACK):
         super().__init__(application=app, title="Root access requested" if req.root else
@@ -329,7 +385,7 @@ class ElevateWindow(Adw.ApplicationWindow):
         pill.append(glyph)
         pill.append(Gtk.Label(label="Root access" if req.root else "As you" if req.commands else "A secret"))
         top.append(pill)
-        who = Gtk.Label(label=req.requester, xalign=0)
+        who = Gtk.Label(label=shown(req.requester), xalign=0)
         who.add_css_class("requester")
         top.append(who)
         t_ = Gtk.Label(label=wants(req), xalign=0, hexpand=True, wrap=True)
@@ -340,7 +396,7 @@ class ElevateWindow(Adw.ApplicationWindow):
         body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         body.add_css_class("body")
         if req.reason:
-            r = Gtk.Label(label=req.reason, xalign=0, wrap=True, selectable=True)
+            r = Gtk.Label(label=shown(req.reason), xalign=0, wrap=True, selectable=True)
             r.add_css_class("reason")
             body.append(r)
 
@@ -359,12 +415,12 @@ class ElevateWindow(Adw.ApplicationWindow):
             badge.add_css_class("badge")
             badge.add_css_class("secret")
             row.append(badge)
-            wl = Gtk.Label(label=what, xalign=0, wrap=True, hexpand=True)
+            wl = Gtk.Label(label=shown(what), xalign=0, wrap=True, hexpand=True)
             wl.add_css_class("why")
             row.append(wl)
             card.append(row)
             if why:
-                r = Gtk.Label(label=why, xalign=0, wrap=True, selectable=True)
+                r = Gtk.Label(label=shown(why), xalign=0, wrap=True, selectable=True)
                 r.add_css_class("reason")
                 card.append(r)
             where = Gtk.Label(label=f"saved to {short_home(path)}, readable only by you; the agent never sees it",
@@ -399,18 +455,18 @@ class ElevateWindow(Adw.ApplicationWindow):
             badge.add_css_class("badge")
             badge.add_css_class(as_)
             row.append(badge)
-            wl = Gtk.Label(label=why or "(no reason given)", xalign=0, wrap=True, hexpand=True)
+            wl = Gtk.Label(label=shown(why) or "(no reason given)", xalign=0, wrap=True, hexpand=True)
             wl.add_css_class("why")
             row.append(wl)
             card.append(row)
             # The exact text that will run: selectable, wrapped by character
             # so nothing can hide past the edge.
-            cl = Gtk.Label(label=cmd, xalign=0, wrap=True, selectable=True)
+            cl = Gtk.Label(label=shown(cmd), xalign=0, wrap=True, selectable=True)
             cl.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
             cl.add_css_class("cmd")
             card.append(cl)
             if as_ == "user":
-                where = Gtk.Label(label=f"as {self.user}, in {short_home(cwd)}", xalign=0, wrap=True, selectable=True)
+                where = Gtk.Label(label=f"as {self.user}, in {shown(short_home(cwd))}", xalign=0, wrap=True, selectable=True)
                 where.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
                 where.add_css_class("where")
                 card.append(where)
@@ -734,14 +790,18 @@ class ElevateWindow(Adw.ApplicationWindow):
         for e in self.secret_entries:
             e.set_text("")
         # The phone follows the run: who answered, what runs, then each result
-        # ("ran") and the end ("done"). Answered on the phone, this window
-        # stays and says so, so whoever is at the laptop sees what runs.
+        # ("ran") and the end ("done"). The window goes as soon as you answer,
+        # here or on the phone (2026-12-01, the user's choice): the commands
+        # run on in the background, and a failure is told by a notification.
         self.remote.send({"t": "answered", "by": self.answer_from, "allow": sorted(chosen)})
-        if self.answer_from == "phone":
-            self.error.set_label("Answered on your phone: running what it allowed.")
-            self.error.set_visible(True)
-        else:
-            self.set_visible(False)
+        self.set_visible(False)
+        close_notice(self.outdir)
+        # Answered on the phone: the laptop still shows that something runs as
+        # root, quietly, until it ends (then tell_end replaces it).
+        if self.answer_from == "phone" and chosen:
+            n = len(chosen)
+            self.running_notice = f"dvarapala-run-{self.req.id}"
+            threading.Thread(target=self.post_running, args=(n,), daemon=True).start()
         threading.Thread(target=self.run_all, args=(pw, chosen, given), daemon=True).start()
 
     def secrets_said(self):
@@ -882,6 +942,7 @@ class ElevateWindow(Adw.ApplicationWindow):
             return
         self.done = True
         self.running = False
+        close_notice(self.outdir)   # before result.json: the caller removes the folder then
         self.remote.send({"t": "done", "status": status, "by": self.answer_from})
         self.remote.close()
         result = {"id": self.req.id, "status": status, "message": message,
@@ -895,7 +956,43 @@ class ElevateWindow(Adw.ApplicationWindow):
         except OSError as e:
             print(f"dvarapala dialog: can't write the result: {e}", file=sys.stderr)
         self.log(result)
+        self.tell_end(status, message)
         self.quit()
+
+    def post_running(self, n):
+        """The quiet "running" notification (a worker thread: it waits for its id)."""
+        if not os.path.exists(NOTIFY):
+            return
+        try:
+            p = subprocess.run([NOTIFY, "-p", "-a", "dvarapala", "-u", "low", "-i", "security-high",
+                                f"Running {n} command{'s' * (n != 1)} for {self.req.requester}",
+                                "Approved on your phone. You'll hear if one fails."],
+                               timeout=5, check=False, capture_output=True, text=True)
+            nid = p.stdout.strip()
+            if nid.isdigit():
+                self.running_id = nid
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+    def tell_end(self, status, message):
+        """The window went when you answered: how the run ended is told by a
+        notification instead. A failed command or a run that stopped always;
+        a run that went fine only to replace the "running" one (approved on
+        the phone), quietly."""
+        failed = [r for r in self.results if r.get("state") == "failed"]
+        replace = ["-r", self.running_id] if getattr(self, "running_id", None) else []
+        if status == "completed" and failed:
+            r = failed[0]
+            spawn([NOTIFY, *replace, "-a", "dvarapala", "-u", "critical",
+                   f"A command for {self.req.requester} failed",
+                   f"Exit {r.get('exit_code')}: {r['command'][:200]}"])
+        elif status == "error":
+            spawn([NOTIFY, *replace, "-a", "dvarapala", "-u", "critical",
+                   f"The run for {self.req.requester} stopped", (message or "")[:200]])
+        elif replace and status == "completed":
+            ran = sum(r.get("state") == "ok" for r in self.results)
+            spawn([NOTIFY, *replace, "-a", "dvarapala", "-u", "low", "-t", "5000",
+                   f"Done for {self.req.requester}", f"Ran {ran} command{'s' * (ran != 1)}."])
 
     def log(self, result):
         try:
@@ -1305,6 +1402,7 @@ class AskWindow(Adw.ApplicationWindow):
         if self.done:
             return
         self.done = True
+        close_notice(self.outdir)   # before result.json: the caller removes the folder then
         self.remote.send({"t": "done", "status": status, "by": self.answer_from})
         self.remote.close()
         result = {"id": self.req.id, "status": status, "message": message,

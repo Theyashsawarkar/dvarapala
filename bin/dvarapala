@@ -367,18 +367,27 @@ def request(req, wayland=None):
     p = subprocess.run(cmd, capture_output=True, text=True)
     if p.returncode != 0:
         raise BadRequest(f"couldn't start the approval window: {p.stderr.strip()}")
+    # The notification's id (-p) goes beside the request: the window closes the
+    # notification as soon as you answer, so it doesn't stay (nor its copy on the phone).
+    notice = None
     if shutil.which("notify-send") and req.get("kind") == "ask":
         first = req["questions"][0]["question"]
-        subprocess.run(["notify-send", "-a", "dvarapala", "-u", "critical", "-i", "dialog-question",
-                        f"{req.get('requester') or 'An AI agent'} asks you",
-                        first if len(req["questions"]) == 1 else f"{first} (and {len(req['questions']) - 1} more)"],
-                       capture_output=True)
+        notice = subprocess.run(["notify-send", "-p", "-a", "dvarapala", "-u", "critical", "-i", "dialog-question",
+                                 f"{req.get('requester') or 'An AI agent'} asks you",
+                                 first if len(req["questions"]) == 1 else f"{first} (and {len(req['questions']) - 1} more)"],
+                                capture_output=True, text=True)
     elif shutil.which("notify-send"):
-        subprocess.run(["notify-send", "-a", "dvarapala", "-u", "critical", "-i", "security-high",
-                        "Root access requested" if any(c["as"] == "root" for c in req["commands"])
-                        else "A secret requested" if not req["commands"] else "Approval requested",
-                        f"{req.get('requester') or 'An AI agent'} {wants(req)}."],
-                       capture_output=True)
+        notice = subprocess.run(["notify-send", "-p", "-a", "dvarapala", "-u", "critical", "-i", "security-high",
+                                 "Root access requested" if any(c["as"] == "root" for c in req["commands"])
+                                 else "A secret requested" if not req["commands"] else "Approval requested",
+                                 f"{req.get('requester') or 'An AI agent'} {wants(req)}."],
+                                capture_output=True, text=True)
+    if notice is not None and notice.stdout.strip().isdigit():
+        try:
+            with open(os.path.join(rdir, "notice-id"), "w") as f:
+                f.write(notice.stdout.strip())
+        except OSError:
+            pass
     # The window enforces the 10-minute expiry itself (it writes a
     # "timeout" result), so wait for a result or for the window to exit.
     result_path = os.path.join(rdir, "result.json")
@@ -395,6 +404,16 @@ def request(req, wayland=None):
                         "message": f"the approval window exited without a result (journalctl --user -u {unit})"}
             time.sleep(0.25)
     finally:
+        # Its notification goes with it, whatever happened (the window closes
+        # it on an answer, but an answer quicker than notice-id misses it).
+        if notice is not None and notice.stdout.strip().isdigit() and os.path.exists("/usr/bin/gdbus"):
+            try:
+                subprocess.run(["/usr/bin/gdbus", "call", "--session", "--dest", "org.freedesktop.Notifications",
+                                "--object-path", "/org/freedesktop/Notifications",
+                                "--method", "org.freedesktop.Notifications.CloseNotification",
+                                notice.stdout.strip()], timeout=5, capture_output=True, check=False)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
         shutil.rmtree(rdir, ignore_errors=True)
 
 
