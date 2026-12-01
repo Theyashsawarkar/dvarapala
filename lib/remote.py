@@ -14,6 +14,7 @@ import json
 import os
 import socket
 import threading
+import time
 
 MAX_PASSWORD = 1024
 MAX_LINE = 64 * 1024
@@ -111,15 +112,36 @@ def parse_ask_answer(line, questions):
 
 
 class Remote:
-    """One request's line to ekatva, if it's running; harmless if not."""
+    """One request's line to ekatva, if it's running; harmless if not.
+
+    If ekatva goes away while the request is still unanswered (its service
+    restarted, say), the line is made again every 2 seconds and the request
+    offered anew, so the phone can still answer it (2026-12-01). Once it's
+    answered (or ended) it's never offered again."""
+
+    RETRY = 2.0
+    #: How long to keep trying: a request lives 10 minutes.
+    GIVE_UP = 11 * 60
 
     def __init__(self, sock=None):
         self.sock = sock
         self.lock = threading.Lock()
+        self.settled = False     # answered or ended: never offered again
+        self.closed = False      # closed by the window itself
+        self.request = None
+        self.path = None
 
     @property
     def connected(self):
         return self.sock is not None
+
+    @staticmethod
+    def _connect(path):
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.settimeout(2)
+        s.connect(path or socket_path())
+        s.settimeout(None)
+        return s
 
     @classmethod
     def start(cls, request, on_answer, path=None, root=None, parse=None):
@@ -127,49 +149,87 @@ class Remote:
         a background thread for each valid answer (`root`: see
         parse_answer; `parse(line)`: another parser, for a question). Never raises."""
         try:
-            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-            s.settimeout(2)
-            s.connect(path or socket_path())
-            s.settimeout(None)
+            s = cls._connect(path)
         except OSError:
             return cls(None)
         r = cls(s)
-        r.send({"t": "request", "v": 1, **request})
+        r.request, r.path = {"t": "request", "v": 1, **request}, path
+        r.send(r.request)
         n = len(request.get("commands") or []) or 1
         parse = parse or (lambda line: parse_answer(line, n, root))
         threading.Thread(target=r._read, args=(on_answer, parse), daemon=True).start()
         return r
 
     def _read(self, on_answer, parse):
+        started = time.monotonic()
+        while True:
+            self._read_one(self.sock, on_answer, parse)
+            # The line went: made again while it's still unanswered.
+            while not (self.closed or self.settled):
+                if time.monotonic() - started > self.GIVE_UP:
+                    return
+                time.sleep(self.RETRY)
+                if self.closed or self.settled:
+                    return
+                try:
+                    s = self._connect(self.path)
+                except OSError:
+                    continue
+                with self.lock:
+                    self.sock = s
+                self.send(self.request)
+                break
+            else:
+                return
+
+    def _read_one(self, sock, on_answer, parse):
         buf = b""
         try:
             while True:
-                chunk = self.sock.recv(4096)
+                chunk = sock.recv(4096)
                 if not chunk:
-                    return
+                    break
                 buf += chunk
                 if len(buf) > MAX_LINE:
-                    return self.close()
+                    break
                 while b"\n" in buf:
                     line, buf = buf.split(b"\n", 1)
                     answer = parse(line.decode("utf-8", "replace"))
                     if answer:
                         on_answer(answer)
         except (OSError, AttributeError):
-            return
+            pass
+        with self.lock:
+            if self.sock is sock:
+                self.sock = None
+        try:
+            sock.close()
+        except OSError:
+            pass
 
     def send(self, msg):
-        if not self.sock:
-            return
+        # What the window says once it's answered (or ended) settles it: no new offers.
+        if isinstance(msg, dict) and msg.get("t") in ("answered", "done"):
+            self.settled = True
         with self.lock:
-            try:
-                self.sock.sendall((json.dumps(msg) + "\n").encode())
-            except OSError:
-                self.close()
+            s = self.sock
+        if not s:
+            return
+        try:
+            with self.lock:
+                s.sendall((json.dumps(msg) + "\n").encode())
+        except OSError:
+            pass
 
     def close(self):
-        s, self.sock = self.sock, None
+        self.closed = True
+        with self.lock:
+            s, self.sock = self.sock, None
         if s:
+            try:
+                s.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
             try:
                 s.close()
             except OSError:

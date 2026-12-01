@@ -4,6 +4,7 @@ Newest first. Releases are tags (`vX.Y.Z`) with `VERSION` in `bin/dvarapala`.
 
 ## Unreleased
 
+- The line to ekatva (phone answers) is made again if ekatva restarts while a request is unanswered, and the request offered anew: the phone can still answer it. An answered request is never offered again.
 - **Secrets can be answered from the phone** (with ekatva): a request for a secret is offered to the phone too (what it is, why, where it goes; never a value), and the value typed there comes back here and is saved exactly as if typed in this window. ekatva hands it only to this window, checked.
 - **Security: what you read is what runs.** Control characters, bidi overrides and zero-width characters in a command, its reason or the requester are shown as `\u…` codes in the window, so a command can't read differently from what runs.
 - **Approved on the phone, the laptop still shows it runs**: a quiet *Running N commands for X* notification, replaced when it ends (*Done*, or what failed). A run that stops with an error is told now too, not only a command that failed.
