@@ -4,6 +4,7 @@ Newest first. Releases are tags (`vX.Y.Z`) with `VERSION` in `bin/dvarapala`.
 
 ## Unreleased
 
+- **Secrets can be answered from the phone** (with ekatva): a request for a secret is offered to the phone too (what it is, why, where it goes; never a value), and the value typed there comes back here and is saved exactly as if typed in this window. ekatva hands it only to this window, checked.
 - **Security: what you read is what runs.** Control characters, bidi overrides and zero-width characters in a command, its reason or the requester are shown as `\u…` codes in the window, so a command can't read differently from what runs.
 - **Approved on the phone, the laptop still shows it runs**: a quiet *Running N commands for X* notification, replaced when it ends (*Done*, or what failed). A run that stops with an error is told now too, not only a command that failed.
 - Fixed: the notification and its closing ran on the window's main thread (up to 5 s each, waiting on the notification server); they run beside it now and finish even as the window quits.

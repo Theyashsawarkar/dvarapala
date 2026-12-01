@@ -538,13 +538,20 @@ class ElevateWindow(Adw.ApplicationWindow):
             h.set_markup(f"{keycap(keys_, t)} {GLib.markup_escape_text(what)}")
             h.add_css_class("hint")
             foot.append(h)
-        # Answerable from the phone too, when ekatva runs (lib/remote.py);
-        # not with secrets: those are typed on this screen.
-        self.remote = NoRemote() if req.secrets else remote.Remote.start(
+        # Answerable from the phone too, when ekatva runs (lib/remote.py).
+        # Secrets too (2026-12-01): the phone shows what each is, why, and
+        # where it will be saved (never its value: none yet); the value typed
+        # there comes back here, end to end (ekatva hands it only to this
+        # window, checked), and is saved exactly as if typed on this screen.
+        n_cmds, n_secrets = len(req.commands), len(req.secrets)
+        self.remote = remote.Remote.start(
             {"id": req.id, "via": "anumati", "requester": req.requester, "reason": req.reason,
              "commands": [{"cmd": c, "why": w, "as": who, **({"cwd": cwd} if who == "user" else {})}
-                          for c, w, who, cwd in req.commands]},
-            lambda answer: GLib.idle_add(self.remote_answer, answer), root=req.root)
+                          for c, w, who, cwd in req.commands],
+             **({"secrets": [{"what": what, "why": why, "path": short_home(path)}
+                             for path, what, why in req.secrets]} if req.secrets else {})},
+            lambda answer: GLib.idle_add(self.remote_answer, answer), root=req.root,
+            parse=lambda line: remote.parse_answer(line, n_cmds, req.root, n_secrets))
         if self.remote.connected:
             h = Gtk.Label(label="also on your phone")
             h.add_css_class("hint")
@@ -722,7 +729,11 @@ class ElevateWindow(Adw.ApplicationWindow):
             check.set_active(i in answer["allow"])
         if answer["password"] is not None:
             self.password.set_text(answer["password"])
+        # The secrets typed on the phone, into the fields they'd be typed in here.
+        for entry, value in zip(self.secret_entries, answer.get("secrets") or [], strict=False):
+            entry.set_text(value)
         answer["password"] = None
+        answer["secrets"] = None
         self.on_run(by="phone")
         return False
 

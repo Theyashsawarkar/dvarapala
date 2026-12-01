@@ -23,14 +23,19 @@ def socket_path(uid=None):
     return f"/run/user/{os.getuid() if uid is None else uid}/ekatva-root.sock"
 
 
-def parse_answer(line, n_commands, root=None):
+MAX_SECRET = 16 * 1024
+
+
+def parse_answer(line, n_commands, root=None, n_secrets=0):
     """A validated answer, or None for anything malformed.
 
-    {"approve": bool, "allow": [indexes], "password": str|None}
+    {"approve": bool, "allow": [indexes], "password": str|None, "secrets": [str]}
 
     `root`: the indexes of the commands that need the password (dvarapala's
     "as": "root"; None means all of them). Approving only the others needs
     no password, and any password sent with them is dropped.
+    `n_secrets`: how many secrets the request asks for; a yes must give each
+    (typed on the phone, as they would be in this window).
     """
     try:
         msg = json.loads(line)
@@ -43,15 +48,22 @@ def parse_answer(line, n_commands, root=None):
         return None
     allow = sorted({i for i in allow if 0 <= i < n_commands})
     if not msg["approve"]:
-        return {"approve": False, "allow": [], "password": None}
+        return {"approve": False, "allow": [], "password": None, "secrets": []}
+    secrets = []
+    if n_secrets:
+        secrets = msg.get("secrets")
+        if (not isinstance(secrets, list) or len(secrets) != n_secrets
+                or not all(isinstance(x, str) and x and len(x) <= MAX_SECRET and "\0" not in x for x in secrets)):
+            return None
     if not allow:
-        return None
+        # Only secrets asked (no command): nothing to run, nothing needs the password.
+        return {"approve": True, "allow": [], "password": None, "secrets": secrets} if n_secrets else None
     if root is not None and not set(allow) & set(root):
-        return {"approve": True, "allow": allow, "password": None}
+        return {"approve": True, "allow": allow, "password": None, "secrets": secrets}
     pw = msg.get("password")
     if not isinstance(pw, str) or not pw or len(pw) > MAX_PASSWORD or "\n" in pw or "\0" in pw:
         return None
-    return {"approve": True, "allow": allow, "password": pw}
+    return {"approve": True, "allow": allow, "password": pw, "secrets": secrets}
 
 
 MAX_TEXT = 2000

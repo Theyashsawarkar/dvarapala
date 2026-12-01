@@ -18,13 +18,29 @@ def answer(**kw):
 
 
 class ParseAnswer(unittest.TestCase):
+    def test_secrets_typed_on_the_phone(self):
+        # Only secrets asked: no command, no password.
+        self.assertEqual(remote.parse_answer(answer(approve=True, allow=[], secrets=["tok-123"]), 0, root=[], n_secrets=1),
+                         {"approve": True, "allow": [], "password": None, "secrets": ["tok-123"]})
+        # Each asked secret must be given, none empty.
+        self.assertIsNone(remote.parse_answer(answer(approve=True, allow=[], secrets=[]), 0, root=[], n_secrets=1))
+        self.assertIsNone(remote.parse_answer(answer(approve=True, allow=[], secrets=[""]), 0, root=[], n_secrets=1))
+        self.assertIsNone(remote.parse_answer(answer(approve=True, allow=[]), 0, root=[], n_secrets=1))
+        # With a root command: the password too.
+        self.assertEqual(remote.parse_answer(answer(approve=True, allow=[0], password="pw", secrets=["k"]), 1, root=[0],
+                                             n_secrets=1),
+                         {"approve": True, "allow": [0], "password": "pw", "secrets": ["k"]})
+        # A no carries none of it.
+        self.assertEqual(remote.parse_answer(answer(approve=False, allow=[], secrets=["k"]), 0, root=[], n_secrets=1),
+                         {"approve": False, "allow": [], "password": None, "secrets": []})
+
     def test_approval_with_password_and_commands(self):
         self.assertEqual(remote.parse_answer(answer(approve=True, allow=[1, 0, 1], password="pw"), 3),
-                         {"approve": True, "allow": [0, 1], "password": "pw"})
+                         {"approve": True, "allow": [0, 1], "password": "pw", "secrets": []})
 
     def test_denial_carries_nothing(self):
         self.assertEqual(remote.parse_answer(answer(approve=False, allow=[0], password="pw"), 2),
-                         {"approve": False, "allow": [], "password": None})
+                         {"approve": False, "allow": [], "password": None, "secrets": []})
 
     def test_rejects_malformed(self):
         for bad in ["not json", json.dumps([1]), json.dumps({"t": "other", "approve": True}),
@@ -41,14 +57,14 @@ class ParseAnswer(unittest.TestCase):
     def test_user_commands_need_no_password(self):
         # commands 0 and 2 run as root, 1 as the user
         self.assertEqual(remote.parse_answer(answer(approve=True, allow=[1]), 3, root=[0, 2]),
-                         {"approve": True, "allow": [1], "password": None})
+                         {"approve": True, "allow": [1], "password": None, "secrets": []})
         # a password sent along with them is dropped, never kept
         self.assertEqual(remote.parse_answer(answer(approve=True, allow=[1], password="pw"), 3, root=[0, 2]),
-                         {"approve": True, "allow": [1], "password": None})
+                         {"approve": True, "allow": [1], "password": None, "secrets": []})
         # any root command in the answer still needs it
         self.assertIsNone(remote.parse_answer(answer(approve=True, allow=[0, 1]), 3, root=[0, 2]))
         self.assertEqual(remote.parse_answer(answer(approve=True, allow=[0, 1], password="pw"), 3, root=[0, 2]),
-                         {"approve": True, "allow": [0, 1], "password": "pw"})
+                         {"approve": True, "allow": [0, 1], "password": "pw", "secrets": []})
 
     def test_path_comes_from_the_uid_not_the_environment(self):
         os.environ["XDG_RUNTIME_DIR"] = "/tmp/evil"
@@ -90,7 +106,7 @@ class Bridge(unittest.TestCase):
             if answers:
                 break
             time.sleep(0.01)
-        self.assertEqual(answers, [{"approve": True, "allow": [0], "password": "hunter2"}])
+        self.assertEqual(answers, [{"approve": True, "allow": [0], "password": "hunter2", "secrets": []}])
         r.send({"t": "done", "status": "completed"})
         t.join(2)
         self.assertEqual(got[0]["t"], "request")
