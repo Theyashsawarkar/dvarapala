@@ -1,192 +1,100 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>dvarapala · Let AI agents ask for root commands, and run only the ones you approve.</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>dvarapala: Let AI agents ask for root commands, and run only the ones you approve.</title>
 <meta name="description" content="Let AI agents ask for root commands, and run only the ones you approve.">
-<meta property="og:title" content="dvarapala · Let AI agents ask for root commands, and run only the ones you approve.">
+<meta name="theme-color" content="#000000">
+<meta property="og:title" content="dvarapala: Let AI agents ask for root commands, and run only the ones you approve.">
 <meta property="og:description" content="Let AI agents ask for root commands, and run only the ones you approve.">
-<meta name="theme-color" content="#0e0f11">
+<meta property="og:image" content="https://dvarapala.theyashsawarkar.dev/assets/tour/poster.webp">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Tiro+Devanagari+Sanskrit&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css">
-<style>:root{--tool:#8ee2a6}.backdrop:before{background-image:url("assets/screenshots/window.png")}</style>
+<link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/tiro-vayu.woff2" as="font" type="font/woff2" crossorigin>
+<script>/* the page waits, hidden, for its fonts (home.js then adds "ready"); if that never comes, show it anyway */
+document.documentElement.classList.add("js");setTimeout(function(){document.documentElement.classList.add("ready")},2500)</script>
+<link rel="stylesheet" href="assets/home.css">
+<script src="assets/home.js" defer></script>
 </head>
-<body class="home">
-<div class="backdrop" aria-hidden="true"></div>
-<header class="top"><div class="in">
-<a class="brand" href="index.html"><img src="assets/logo.svg" alt=""><span>dvarapala <small>द्वारपाल</small></span></a>
-<nav><a href="index.html" class="on">Overview</a><a href="changelog.html" class="">Changelog</a><a href="adr/index.html" class=" hide">Decisions</a><a class="gh" href="https://github.com/Theyashsawarkar/dvarapala">GitHub</a></nav></div></header>
+<body id="top">
+<canvas class="breeze" aria-hidden="true"></canvas>
 <header class="hero">
-<img class="logo" src="assets/logo.svg" alt="dvarapala logo" width="104" height="104">
-<h1>dvarapala</h1>
-<div class="sa"><b lang="sa">द्वारपाल</b> <i>“guardian of the door”</i> · for AI agents</div>
-<p class="lead">Let AI agents ask for root commands, and run only the ones you approve.</p>
-<figure class="shloka"><p lang="sa">मोक्षद्वारे द्वारपालाश्चत्वारः परिकीर्तिताः ।<br>शमो विचारः सन्तोषश्चतुर्थः साधुसङ्गमः ॥</p><figcaption>Four guardians stand at the door of freedom: calm, thinking it through, contentment and good company. <cite>Yoga Vāsiṣṭha 2.11.59</cite></figcaption></figure>
-<div class="cta"><a class="btn primary" href="#install">Install</a><a class="btn" href="https://github.com/Theyashsawarkar/dvarapala">Source on GitHub</a><a class="btn" href="changelog.html">What's new in v1.8.0</a></div>
-<div class="meta"><span><b>v1.8.0</b> latest</span><span><b>11</b> releases</span><span><b>13</b> decisions recorded</span><span><b>MIT</b> license</span></div>
+  <a class="brand" href="#top" aria-label="dvarapala"><img class="logo tile" src="assets/logo.svg" alt="" width="76" height="76"><span aria-hidden="true">dvarapala</span></a>
+  <h1 class="verse long" lang="sa"><span class="sr-only" lang="en">dvarapala. </span><span class="l1">मोक्षद्वारे द्वारपालाश्चत्वारः परिकीर्तिताः ।</span><span class="l2">शमो विचारः सन्तोषश्चतुर्थः साधुसङ्गमः ॥</span></h1>
+  <p class="gloss">Four guardians stand at the door of freedom: calm, thinking it through, contentment and good company.<cite>Yoga Vāsiṣṭha 2.11.59</cite></p>
+  <div class="hero-row">
+    <div class="pitch">
+      <p class="lead">AI agents ask for root. You decide.</p>
+      <p class="more">An AI coding agent regularly needs something done as root: a package, a service, a file in /etc. dvarapala lets it ask: you see exactly what will run, approve each command, type your password once for the batch, and the agent gets structured results.</p>
+      <div class="cta"><a class="btn primary" href="#install">Install dvarapala</a><a class="btn" href="#features">See what it does</a></div>
+    </div>
+    <figure class="video still" id="tour"><img src="assets/screenshots/window.png" alt="dvarapala: Let AI agents ask for root commands, and run only the ones you approve." loading="eager"></figure>
+  </div>
 </header>
-<figure class="shot"><img src="assets/screenshots/window.png" alt="The approval window: a Root access pill and Claude Code's request in the top bar, each command as a card with its reason and a checkbox, the password field with Deny and Run, and the keys in the footer" fetchpriority="high"></figure>
-<div class="wrap"><aside class="toc"><b>On this page</b><a class="l2" href="#features">Features</a><a class="l2" href="#install">Install</a><a class="l2" href="#what-you-see">What you see</a><a class="l2" href="#for-agents-sending-a-request">For agents: sending a request</a><a class="l3" href="#asking-for-a-secret">Asking for a secret</a><a class="l2" href="#for-agents-reading-the-result">For agents: reading the result</a><a class="l2" href="#for-agents-over-mcp">For agents: over MCP</a><a class="l2" href="#telling-your-agent-about-it">Telling your agent about it</a><a class="l2" href="#whats-recorded">What&#x27;s recorded</a><a class="l2" href="#security">Security</a><a class="l2" href="#how-it-works">How it works</a><a class="l2" href="#troubleshooting">Troubleshooting</a><a class="l2" href="#contributing">Contributing</a><a class="l2" href="#license">License</a></aside><article>
-<blockquote><p><em>Dvarapala</em> (द्वारपाल) is Sanskrit for "guardian of the door": nothing runs without passing it.</p></blockquote>
-<p>An AI coding agent (Claude Code, Codex, Aider, Gemini CLI, anything that can run a shell command or speak MCP) regularly needs something done as root: install a package, enable a service, edit a file in <code>/etc</code>. The usual answer is to copy sudo commands between the agent and a terminal. dvarapala replaces that: the agent sends the commands, each with a reason; a window shows them on your desktop; you untick what you don't want, type your password once, and the ticked commands run. The agent gets every command's output and exit code back.</p>
-<p>The same goes for commands that don't need root but that the agent can't run itself: its sandbox blocks the network or a folder, or you've set it to ask first. The agent marks those <code>&quot;as&quot;: &quot;user&quot;</code>; they show in the same window with a <strong>YOU</strong> badge instead of <strong>ROOT</strong>, run as you with a click (no password), and come back the same way.</p>
-<h2 id="features"><a class="anchor" href="#features">#</a>Features</h2>
-<ul><li><strong>You see exactly what runs</strong>: every command as it will run, under the agent's one-line reason for it, and a checkbox on each.</li><li><strong>Root or you, never mixed up</strong>: every command carries a ROOT (red) or YOU badge and its number in the run order; YOU commands also show the user and folder they run in. The password is asked for only when a ROOT command is ticked (<a href="adr/0008-commands-as-you.html">ADR 8</a>).</li><li><strong>One password for the batch</strong>, typed into a window the agent didn't start and can't read. No sudo timestamp is left behind (<code>sudo -k</code>).</li><li><strong>Structured results</strong>: per-command state (<code>ok</code>, <code>failed</code>, <code>skipped</code>, <code>declined</code>), exit code, stdout and stderr, as JSON on stdout, with meaningful exit codes.</li><li><strong>Two ways in</strong>: JSON on stdin (or <code>--cmd</code>/<code>--why</code> pairs) for anything that runs shell commands, and an MCP server (<code>--mcp</code>) with one tool, <code>request_commands</code> (also under its old name, <code>request_root_commands</code>).</li><li><strong>Refuses tricks</strong>: requests with control characters or invisible Unicode (bidi overrides, zero-width) are rejected, so what you read is what runs; every command needs a reason; at most 50 per request.</li><li><strong>Audit trail</strong>: a root-only log of everything that ran, and your own log of every request, denied ones included.</li><li><strong>Expires</strong>: an unanswered request counts as denied after 10 minutes.</li><li><strong>Answer from your phone</strong>: with <a href="https://github.com/Theyashsawarkar/ekatva">ekatva</a> running, the request also shows on your paired phone; approving there (your fingerprint, your password) is the same as typing it here (<a href="adr/0007-answer-from-the-phone.html">ADR 7</a>).</li></ul>
-<h2 id="install"><a class="anchor" href="#install">#</a>Install</h2>
-<p>Requirements: Linux with a Wayland desktop (sway, Hyprland, GNOME, KDE…) and systemd's user manager, <code>sudo</code>, Python 3.11+, PyGObject, GTK 4, libadwaita, and libnotify (<code>notify-send</code>).</p>
-<pre class="code" data-lang="sh"><code>git clone https://github.com/Theyashsawarkar/dvarapala ~/.local/share/dvarapala
-~/.local/share/dvarapala/install.sh          # asks for sudo once
-dvarapala --why &quot;Test&quot; --cmd &quot;id&quot;            # the window opens; approve it</code></pre>
-<p><code>install.sh</code> installs everything <strong>root-owned</strong> (<code>/usr/local/bin/dvarapala</code>, <code>/usr/local/lib/dvarapala/</code>), so an agent running as your user can't change what the window shows or what it runs. On Arch it installs the dependencies too; elsewhere install them first (Debian/Ubuntu: <code>python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 libnotify-bin</code>; Fedora: <code>python3-gobject gtk4 libadwaita libnotify</code>).</p>
-<pre class="code" data-lang="sh"><code>~/.local/share/dvarapala/install.sh --check       # what differs from this clone
-git -C ~/.local/share/dvarapala pull &amp;&amp; ~/.local/share/dvarapala/install.sh   # update
-~/.local/share/dvarapala/install.sh --uninstall</code></pre>
-<p>It used to be called <code>vayu-elevate</code>; the installer keeps that name as a link to <code>dvarapala</code>, so agents and notes that still use it keep working.</p>
-<h2 id="what-you-see"><a class="anchor" href="#what-you-see">#</a>What you see</h2>
-<p>A window opens with everything the agent asked for: each command exactly as it will run, its reason, a checkbox, and a badge saying how it runs: <strong>ROOT</strong> (as root, from <code>/</code>) or <strong>YOU</strong> (as you, in the folder shown under it). The top bar says how many of each. Untick anything you don't want, type your password if any ROOT command is ticked, press <strong>Run</strong> (or Enter). A request with only YOU commands has no password field. The window closes the moment you've answered (after a right password, if one was needed) and you're done: the ticked commands run on without it, in order, stopping at the first failure, and it's the agent that waits for the results, failures included (<a href="adr/0009-window-closes-on-answer.html">ADR 9</a>).</p>
-<p>It looks like the rest of the desktop: <a href="https://github.com/Theyashsawarkar/vyom">Vyom</a>'s panels, in your <a href="https://github.com/Theyashsawarkar/varna">varna</a> theme when you have one. The theme's colours are used only if everything stays readable (see Security), so a theme can change tints, never hide anything.</p>
-<p>The window is modal like a vim tool, with few keys on purpose (no leader). It opens in <strong>insert</strong> mode in the password field when a command runs as root, otherwise in <strong>normal</strong> mode on the first command card; <code>Esc</code> in the password field goes back to the cards, <code>Esc</code> on the cards denies.</p>
-<!-- keys: generated by scripts/keybinds.py -->
-| Key | Mode | Action |
-|---|---|---|
-| `j` | normal | Move to the next command |
-| `k` | normal | Move to the previous command |
-| `g g` | normal | Jump to the first command |
-| `G` | normal | Jump to the last command |
-| `x` | normal | Toggle the focused command |
-| `Space` | normal | Toggle the focused command (as x) |
-| `a` | normal | Select every command |
-| `n` | normal | Clear every tick (select none) |
-| `Enter` | normal | Run the selected commands (goes to the password first when root needs it) |
-| `i` | normal | Enter insert mode in the secret or password field |
-| `q` | normal | Cancel the request (deny everything) |
-| `Esc` | normal | Cancel the request (deny everything) |
-| `Ctrl+h` | normal | Hide the approval window (unanswered, the request stays open on the phone until it expires) |
-| `Enter` | insert | Run the selected commands |
-| `Esc` | insert | Enter normal mode on the commands (Esc again denies) |
-| `Ctrl+h` | insert | Hide the approval window (unanswered) |
-| `j` | question, normal | Move to the next option |
-| `k` | question, normal | Move to the previous option |
-| `g g` | question, normal | Jump to the first option |
-| `G` | question, normal | Jump to the last option |
-| `x` | question, normal | Pick the focused option (or untick it in a pick-several question) |
-| `Space` | question, normal | Pick the focused option (as x) |
-| `1` | question, normal | Pick option 1 (2 to 9 pick those) |
-| `l` | question, normal | Go to the next question |
-| `h` | question, normal | Go back to the previous question |
-| `i` | question, normal | Type your own answer to this question |
-| `Enter` | question, normal | Next question (Send on the last) |
-| `q` | question, normal | Dismiss the questions (unanswered) |
-| `Esc` | question, normal | Dismiss the questions (unanswered) |
-| `Ctrl+h` | question, normal | Hide the question window (unanswered, it stays open on the phone until it expires) |
-| `Enter` | question, insert | Next question (Send on the last) |
-| `Esc` | question, insert | Enter normal mode on the options (Esc again dismisses) |
-| `Ctrl+h` | question, insert | Hide the question window (unanswered) |
-<!-- end keys -->
-<p>Closing the window, Deny or Esc means nothing runs. Three wrong passwords end the request. A request nobody answers expires after 10 minutes.</p>
-<h2 id="for-agents-sending-a-request"><a class="anchor" href="#for-agents-sending-a-request">#</a>For agents: sending a request</h2>
-<p>Send a JSON request on stdin. It blocks until the user answers (up to 10 minutes), then prints a JSON result.</p>
-<pre class="code" data-lang="sh"><code>dvarapala &lt;&lt;&#x27;EOF&#x27;
-{
-  &quot;requester&quot;: &quot;Claude Code&quot;,
-  &quot;reason&quot;: &quot;Install Docker and start it on demand, as you asked.&quot;,
-  &quot;commands&quot;: [
-    {&quot;cmd&quot;: &quot;pacman -S --needed --noconfirm docker&quot;, &quot;why&quot;: &quot;Install Docker&quot;},
-    {&quot;cmd&quot;: &quot;systemctl enable --now docker.socket&quot;, &quot;why&quot;: &quot;Start Docker when something connects to it&quot;},
-    {&quot;cmd&quot;: &quot;docker compose up -d&quot;, &quot;why&quot;: &quot;Start the project&#x27;s services&quot;,
-     &quot;as&quot;: &quot;user&quot;, &quot;cwd&quot;: &quot;/home/me/project&quot;}
-  ]
-}
-EOF</code></pre>
-<p>One-off form: <code>dvarapala --requester &quot;Claude Code&quot; --why &quot;Reload udev rules&quot; --cmd &quot;udevadm control --reload&quot;</code> (repeat <code>--why</code>/<code>--cmd</code> pairs for more; add <code>--as user</code> and <code>--cwd DIR</code> to run them all as you). <code>dvarapala --schema</code> prints the request and result JSON Schema.</p>
-<p>Rules for the commands:</p>
-<ul><li><code>&quot;as&quot;</code> says how each runs, and the user sees it on the card:<ul><li><code>&quot;root&quot;</code> (the default, so 1.x requests work unchanged): as root, from <code>/</code>. Needs the user's password. <code>cwd</code> isn't allowed.</li><li><code>&quot;user&quot;</code>: as the user, in <code>cwd</code> (an absolute path; default: their home), approved with a click. For commands that don't need root but that you can't run yourself (a sandbox, a permission rule). They run outside your sandbox, from the window, with the session's environment filtered to an allowlist (<code>HOME</code>, <code>USER</code>, <code>LANG</code>, <code>PATH</code> without world-writable folders, the Wayland/D-Bus/SSH-agent sockets…), not yours: pass anything else on the command line.</li></ul></li><li>Each runs with <code>bash -c</code>, with <strong>no stdin and no tty</strong>: anything that prompts fails or hangs until its 30-minute limit. Use <code>pacman --noconfirm</code>, <code>apt -y</code>, <code>cp -f</code> and the like.</li><li>They run in order and stop at the first non-zero exit; the rest are reported as <code>skipped</code>.</li><li>Every command needs a <code>why</code>: one plain line the user decides from.</li><li>At most 50 commands, 8000 characters each; no control characters or invisible Unicode.</li><li>In a ROOT command <code>~</code> is root's home: write <code>/home/&lt;user&gt;/...</code> in full.</li></ul>
-<p>Ask for exactly what's needed, explain each command honestly, don't re-send a denied request unless the user asks, and treat a declined command as the user's answer.</p>
-<h3 id="asking-for-a-secret"><a class="anchor" href="#asking-for-a-secret">#</a>Asking for a secret</h3>
-<p>Never ask the user to paste a token or password into the chat (it would end up in the conversation's log). Ask dvarapala: the user types it into the window, and it's saved to the file you name, as them, readable only by them, <strong>before any command runs</strong>. You never see it; read it from that file.</p>
-<pre class="code" data-lang="sh"><code>dvarapala &lt;&lt;&#x27;EOF&#x27;
-{
-  &quot;requester&quot;: &quot;Claude Code&quot;,
-  &quot;reason&quot;: &quot;Point the tools&#x27; sites at your domain.&quot;,
-  &quot;secrets&quot;: [
-    {&quot;path&quot;: &quot;~/.config/cloudflare/token&quot;, &quot;what&quot;: &quot;Cloudflare DNS token&quot;,
-     &quot;why&quot;: &quot;Edit DNS for your domain (My Profile, API Tokens, Edit zone DNS)&quot;}
-  ],
-  &quot;commands&quot;: [
-    {&quot;cmd&quot;: &quot;test -s ~/.config/cloudflare/token&quot;, &quot;why&quot;: &quot;Check it&#x27;s there&quot;, &quot;as&quot;: &quot;user&quot;}
-  ]
-}
-EOF</code></pre>
-<p>One-off form: <code>dvarapala --secret ~/.config/cloudflare/token --what &quot;Cloudflare DNS token&quot; --why &quot;Edit DNS&quot;</code>.</p>
-<ul><li><code>&quot;path&quot;</code>: where it's saved, inside the user's home (<code>~/</code> is fine), never inside a git repository, never through a symbolic link. Its new folders are made private (0700), the file is 0600 and replaced whole.</li><li><code>&quot;what&quot;</code> (what it is) and <code>&quot;why&quot;</code> (what it's for, where to get it) are what the user sees on its card. At most 5 secrets per request.</li><li>A secret the user leaves empty is declined. If one can't be saved, no command runs (they may need it).</li><li>The result's <code>&quot;secrets&quot;</code> says, for each, <code>saved</code>, <code>declined</code>, <code>failed</code> (with an <code>error</code>) or <code>not_run</code>; never the value. Nor is it in any log.</li><li>A request with secrets is answered on the laptop only (a secret is typed there), not from the phone.</li></ul>
-<h2 id="for-agents-reading-the-result"><a class="anchor" href="#for-agents-reading-the-result">#</a>For agents: reading the result</h2>
-<pre class="code" data-lang="json"><code>{
-  &quot;status&quot;: &quot;completed&quot;,
-  &quot;message&quot;: &quot;Ran the approved commands.&quot;,
-  &quot;approved&quot;: [0, 1],
-  &quot;declined&quot;: [],
-  &quot;results&quot;: [
-    {&quot;index&quot;: 0, &quot;command&quot;: &quot;pacman -S --needed --noconfirm docker&quot;, &quot;why&quot;: &quot;Install Docker&quot;,
-     &quot;as&quot;: &quot;root&quot;, &quot;cwd&quot;: &quot;/&quot;, &quot;decision&quot;: &quot;approved&quot;, &quot;state&quot;: &quot;ok&quot;, &quot;exit_code&quot;: 0, &quot;stdout&quot;: &quot;...&quot;, &quot;stderr&quot;: &quot;&quot;,
-     &quot;duration&quot;: 14.2, &quot;timed_out&quot;: false, &quot;truncated&quot;: false}
-  ]
-}</code></pre>
-<div class="table"><table><thead><tr><th><code>status</code></th><th>Meaning</th></tr></thead><tbody><tr><td><code>completed</code></td><td>At least one command was approved and they ran: check each result's <code>state</code></td></tr><tr><td><code>denied</code></td><td>The user pressed Deny, Esc or closed the window; nothing ran</td></tr><tr><td><code>timeout</code></td><td>No answer within 10 minutes; nothing ran</td></tr><tr><td><code>auth_failed</code></td><td>Wrong password three times; nothing ran</td></tr><tr><td><code>error</code></td><td>Bad request or the tool itself failed; see <code>message</code></td></tr></tbody></table></div>
-<div class="table"><table><thead><tr><th><code>state</code></th><th>Meaning</th></tr></thead><tbody><tr><td><code>ok</code></td><td>Ran, exit code 0</td></tr><tr><td><code>failed</code></td><td>Ran, non-zero exit code</td></tr><tr><td><code>skipped</code></td><td>Approved, but an earlier command failed</td></tr><tr><td><code>declined</code></td><td>The user unticked it</td></tr><tr><td><code>not_run</code></td><td>The request was denied, timed out or failed before running</td></tr></tbody></table></div>
-<p>Output is capped at 512 KB per stream (<code>truncated: true</code> when cut).</p>
-<div class="table"><table><thead><tr><th>Exit code</th><th>Meaning</th></tr></thead><tbody><tr><td><code>0</code></td><td>Every command was approved and succeeded</td></tr><tr><td><code>1</code></td><td>An approved command failed</td></tr><tr><td><code>2</code></td><td>Bad request or tool error</td></tr><tr><td><code>3</code></td><td>Nothing ran (denied, timeout, wrong password)</td></tr><tr><td><code>4</code></td><td>Some commands were declined; the approved ones succeeded</td></tr></tbody></table></div>
-<h2 id="for-agents-over-mcp"><a class="anchor" href="#for-agents-over-mcp">#</a>For agents: over MCP</h2>
-<p><code>dvarapala --mcp</code> is an MCP server (stdio) with one tool, <code>request_commands</code>, taking the same request object and returning the result as text and <code>structuredContent</code>. It's also listed under its 1.x name, <code>request_root_commands</code> (the same tool: commands without <code>&quot;as&quot;</code> run as root), so existing setups keep working.</p>
-<pre class="code" data-lang="sh"><code>claude mcp add --scope user dvarapala -- dvarapala --mcp      # Claude Code</code></pre>
-<pre class="code" data-lang="json"><code>{
-  &quot;mcpServers&quot;: {
-    &quot;dvarapala&quot;: {&quot;command&quot;: &quot;/usr/local/bin/dvarapala&quot;, &quot;args&quot;: [&quot;--mcp&quot;]}
-  }
-}</code></pre>
-<p>The call blocks until the user answers (up to 10 minutes) and the approved commands finish; the window itself closes as soon as the user answers. If your client times out tool calls sooner, raise its limit (Claude Code: the <code>MCP_TOOL_TIMEOUT</code> environment variable, in milliseconds).</p>
-<p><strong>One server for every agent session.</strong> With <a href="https://github.com/Theyashsawarkar/pranali">pranali</a> on your <code>PATH</code>, <code>dvarapala --mcp</code> becomes pranali, a small pipe (~0.3 MB) to one shared server, <code>dvarapala --serve</code>, which systemd starts when the first agent connects (<code>dvarapala-mcp.socket</code>, enabled for you by <code>install.sh</code>). Before, each session ran a Python server of its own (~11 MB each). Nothing about what runs changes: each request is validated, shown and run exactly as before, with its own <code>requester</code>, in the window on the agent's display. The socket (<code>$XDG_RUNTIME_DIR/dvarapala/mcp.sock</code>) is 0600 in a 0700 folder and serves only your own processes, the ones that can already run <code>dvarapala</code> (<a href="adr/0012-one-server-for-every-agent.html">ADR 12</a>). Without pranali or the socket, <code>--mcp</code> serves in the agent's process as before (<code>--mcp --in-process</code> always does).</p>
-<pre class="code" data-lang="sh"><code>systemctl --user status dvarapala-mcp.socket dvarapala.service</code></pre>
-<p>When the shared server restarts (an update) while a request waits for your answer, that agent is told the call "may or may not have happened": the window stays and runs what you approve, but its result doesn't reach the agent. <code>install.sh</code> doesn't restart it while a request is waiting.</p>
-<h2 id="telling-your-agent-about-it"><a class="anchor" href="#telling-your-agent-about-it">#</a>Telling your agent about it</h2>
-<p>Add a few lines to the agent's global instructions (Claude Code: <code>~/.claude/CLAUDE.md</code>; Codex: <code>~/.codex/AGENTS.md</code>; Gemini CLI: <code>~/.gemini/GEMINI.md</code>):</p>
-<pre class="code" data-lang="markdown"><code>- Commands you can&#x27;t run yourself: don&#x27;t ask me to paste them into a
-  terminal. Send them to `dvarapala` (JSON on stdin: requester, reason,
-  commands: [{cmd, why, as, cwd}]; see `dvarapala --help`): `&quot;as&quot;: &quot;root&quot;`
-  for anything that needs root, `&quot;as&quot;: &quot;user&quot;` (with `cwd`) for the rest,
-  like a command your sandbox blocks. I approve them in a window; you get
-  the results. Respect declined commands; never retry a denied request
-  unasked.</code></pre>
-<h2 id="whats-recorded"><a class="anchor" href="#whats-recorded">#</a>What's recorded</h2>
-<p>Every command that ran as root, with its exit code, goes to <code>/var/log/dvarapala.log</code>: root-only, so the agent can't edit it. Every request, denied ones included, goes to your own <code>~/.local/state/dvarapala/requests.jsonl</code>, with each command's <code>as</code> and <code>cwd</code> (YOU commands are only in this one).</p>
-<pre class="code" data-lang="sh"><code>sudo tail -n 20 /var/log/dvarapala.log | jq .
-tail -n 5 ~/.local/state/dvarapala/requests.jsonl | jq .</code></pre>
-<h2 id="security"><a class="anchor" href="#security">#</a>Security</h2>
-<p>dvarapala is a <strong>consent gate</strong>: nothing runs as root unless you see it and type your password, and nothing runs as you unless you see it and press Run.</p>
-<div class="table"><table><thead><tr><th>Guarantee</th><th>How</th></tr></thead><tbody><tr><td>The agent never sees your password</td><td>It's typed into the approval window: a separate process the agent didn't start (a transient systemd user service, with a clean environment) and can't inspect (<code>PR_SET_DUMPABLE=0</code>).</td></tr><tr><td>What runs is what you saw</td><td>The window and the root-side runner are root-owned files; the window holds the request in memory once shown; Python runs isolated (<code>-I</code>); your GTK styling can't hide part of it (the window uses root-owned XDG dirs); the theme's colours are read as plain <code>#rrggbb</code> only and used only while every text stays readable, else dvarapala's own (<a href="adr/0006-themed-but-never-hidden.html">ADR 6</a>); invisible or direction-changing characters are refused.</td></tr><tr><td>No leftover access</td><td>sudo runs with <code>-k</code> both times: no cached credentials for anything else.</td></tr><tr><td>ROOT and YOU can't be confused</td><td>Each card says which, in its own colour, with its number in the run order; YOU cards show the user and folder. A command without <code>&quot;as&quot;</code> is ROOT, never the reverse; root commands always run from <code>/</code>.</td></tr><tr><td>A YOU command runs only what you saw</td><td>It runs from the window, not the agent, with <code>bash -c</code> (no login shell, so no rc file), in an allowlisted environment taken from the session's systemd user manager, not the agent: no <code>BASH_ENV</code>, <code>LD_PRELOAD</code> or exported functions, and a <code>PATH</code> without relative or world-writable folders (<a href="adr/0008-commands-as-you.html">ADR 8</a>).</td></tr><tr><td>A secret you type never reaches the agent</td><td>It goes from the window's field straight to its file (0600, as you, inside your home, never in a git repository or through a link); the field is cleared, the result says only whether it was saved, and no log has it (<a href="adr/0011-secrets-typed-in-the-window.html">ADR 11</a>).</td></tr><tr><td>Answering from the phone changes none of this</td><td>The phone's answer, through ekatva's end-to-end encrypted link, ticks the commands visibly and fills the password field; then the same check and runner. The window sends nothing secret out, and finds ekatva by your uid, not the agent's environment (<a href="adr/0007-answer-from-the-phone.html">ADR 7</a>).</td></tr></tbody></table></div>
-<p>What it <strong>can't</strong> do: protect you from a program that is actively malicious and already running as your user. Such a program could draw a lookalike window to collect your password, or tamper with the systemd user manager the window starts from; that's true of every password prompt on a Linux desktop, polkit's included. Use dvarapala with agents you trust to ask honestly, and read each command before you approve it. Report security problems privately: <a href="https://github.com/Theyashsawarkar/dvarapala/blob/main/SECURITY.md">SECURITY.md</a>.</p>
-<h2 id="how-it-works"><a class="anchor" href="#how-it-works">#</a>How it works</h2>
-<ol><li><code>dvarapala</code> rejects bad requests (no <code>why</code>, more than 50 commands, hidden characters), writes the request to <code>$XDG_RUNTIME_DIR/dvarapala/&lt;id&gt;/</code> (mode 0700) and starts the window with <code>systemd-run --user</code> and <code>env -i</code>: a transient service, not a child of the agent.</li><li>The window (<code>lib/dialog.py</code>, GTK 4 / libadwaita) reads the request once into memory and shows it. You untick, type your password, press Run.</li><li>If a ROOT command is ticked, it checks the password with <code>sudo -S -k true</code>. Then the window hides (the process stays, with no window) and it goes through the ticked commands in order: each run of consecutive ROOT commands goes to <code>sudo -S -k -- python3 -I runner.py</code>, with the password and those commands on its stdin (nothing is written to disk); each YOU command runs in the window's own process (<code>lib/userrun.py</code>).</li><li>The runner (<code>lib/runner.py</code>) runs each command with <code>bash -c</code> from <code>/</code>, no stdin, a minimal environment, 30 minutes max each, and appends each to <code>/var/log/dvarapala.log</code>. YOU commands get the same limits. The first failure, either kind, skips the rest.</li><li>The process writes <code>result.json</code> and exits; <code>dvarapala</code> prints it and exits.</li></ol>
-<p>Over MCP the same steps run in the shared server (<code>dvarapala --serve</code>, started by <code>dvarapala-mcp.socket</code>), one thread per call; each agent reaches it through its own pranali pipe, which sends a hello (the agent's display) before MCP.</p>
-<h2 id="troubleshooting"><a class="anchor" href="#troubleshooting">#</a>Troubleshooting</h2>
-<ul><li><strong>The window closed but the agent is still waiting.</strong> That's normal: the window goes when you answer, and the agent waits for the commands to finish. <code>systemctl --user list-units &#x27;dvarapala-*&#x27;</code> shows a run or a hidden request still going. A hidden request nobody answers ends after 10 minutes, as denied.</li><li><strong>No window appears.</strong> dvarapala needs a graphical session: <code>WAYLAND_DISPLAY</code> (or <code>DISPLAY</code>) and systemd's user manager. From SSH or a plain TTY it returns <code>status: error</code>.</li><li><strong>"Wrong password" though it's right.</strong> Your user must be allowed to use <code>sudo</code> (the <code>wheel</code> group on Arch, <code>sudo</code> on Debian).</li><li><strong>A command hangs, then times out.</strong> It's waiting for input: add a non-interactive flag (<code>--noconfirm</code>, <code>-y</code>).</li><li><strong>The window looks unstyled or tiny.</strong> Install libadwaita; on a tiling compositor, float it: sway <code>for_window [app_id=&quot;^io\.github\.theyashsawarkar\.Dvarapala$&quot;] floating enable</code>.</li></ul>
-<h2 id="contributing"><a class="anchor" href="#contributing">#</a>Contributing</h2>
-<p>Bug reports, ideas and pull requests are welcome: see <a href="https://github.com/Theyashsawarkar/dvarapala/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>, and <a href="changelog.html">CHANGELOG.md</a> for what changed in each release. Changes to what runs as root get extra scrutiny; security reports go privately (<a href="https://github.com/Theyashsawarkar/dvarapala/blob/main/SECURITY.md">SECURITY.md</a>).</p>
-<p>dvarapala comes from <a href="https://github.com/Theyashsawarkar/vayu">Vayu</a>, a keyboard-driven Wayland desktop, and works on any Linux desktop on its own.</p>
-<h2 id="license"><a class="anchor" href="#license">#</a>License</h2>
-<p><a href="https://github.com/Theyashsawarkar/dvarapala/blob/main/LICENSE">MIT</a></p>
-</article></div>
-<footer><div class="in glass"><div class=""><h4>Desktop</h4><div class="list"><a href="https://vayu.theyashsawarkar.dev/" class="">vayu <span>the keyboard-driven Wayland desktop</span></a></div></div><div class="g2"><h4>Apps</h4><div class="list"><a href="https://kosha.theyashsawarkar.dev/" class="">kosha <span>package manager</span></a><a href="https://nada.theyashsawarkar.dev/" class="">nada <span>music player</span></a><a href="https://drishya.theyashsawarkar.dev/" class="">drishya <span>video player</span></a><a href="https://darshan.theyashsawarkar.dev/" class="">darshan <span>document viewer</span></a><a href="https://sangam.theyashsawarkar.dev/" class="">sangam <span>pull requests in the terminal</span></a><a href="https://narada.theyashsawarkar.dev/" class="">narada <span>mail and chat in the terminal</span></a><a href="https://pattan.theyashsawarkar.dev/" class="">pattan <span>ports and tunnels</span></a><a href="https://nauka.theyashsawarkar.dev/" class="">nauka <span>Docker in the terminal</span></a><a href="https://vaikhari.theyashsawarkar.dev/" class="">vaikhari <span>posts to X and LinkedIn</span></a><a href="https://dvarapala.theyashsawarkar.dev/" class="me" aria-current="page">dvarapala <span>commands for AI agents, approved</span></a><a href="https://pramana.theyashsawarkar.dev/" class="">pramana <span>password prompts</span></a><a href="https://vesha.theyashsawarkar.dev/" class="">vesha <span>Claude Code accounts</span></a><a href="https://vishvakarma.theyashsawarkar.dev/" class="">vishvakarma <span>skills for every AI agent</span></a><a href="https://sutradhar.theyashsawarkar.dev/" class="">sutradhar <span>browser hands for AI agents</span></a><a href="https://pranali.theyashsawarkar.dev/" class="">pranali <span>one pipe from agents to tools</span></a><a href="https://ekatva.theyashsawarkar.dev/" class="">ekatva <span>phone and laptop, linked</span></a><a href="https://vagdevi.theyashsawarkar.dev/" class="">vagdevi <span>book reader for Android</span></a><a href="https://varna.theyashsawarkar.dev/" class="">varna <span>theme engine</span></a><a href="https://vinyasa.theyashsawarkar.dev/" class="">vinyasa <span>settings</span></a><a href="https://vyakarana.theyashsawarkar.dev/" class="">vyakarana <span>key grammar</span></a></div></div><div class=""><h4>Vyom</h4><div class="list"><a href="https://vyom.theyashsawarkar.dev/" class="">vyom <span>panels runtime</span></a></div></div><div class="g2"><h4>Vyom tools</h4><div class="list"><a href="https://dvara.theyashsawarkar.dev/" class="">dvara <span>apps</span></a><a href="https://ganit.theyashsawarkar.dev/" class="">ganit <span>calculator</span></a><a href="https://smriti.theyashsawarkar.dev/" class="">smriti <span>clipboard</span></a><a href="https://bhava.theyashsawarkar.dev/" class="">bhava <span>emoji</span></a><a href="https://tarang.theyashsawarkar.dev/" class="">tarang <span>Wi‑Fi</span></a><a href="https://setu.theyashsawarkar.dev/" class="">setu <span>Bluetooth</span></a><a href="https://doot.theyashsawarkar.dev/" class="">doot <span>phone</span></a><a href="https://patra.theyashsawarkar.dev/" class="">patra <span>Docker</span></a><a href="https://akashvani.theyashsawarkar.dev/" class="">akashvani <span>notifications</span></a><a href="https://raga.theyashsawarkar.dev/" class="">raga <span>YouTube</span></a><a href="https://mudra.theyashsawarkar.dev/" class="">mudra <span>keybindings</span></a><a href="https://urja.theyashsawarkar.dev/" class="">urja <span>battery</span></a><a href="https://vishram.theyashsawarkar.dev/" class="">vishram <span>power menu</span></a><a href="https://kendra.theyashsawarkar.dev/" class="">kendra <span>quick settings</span></a><a href="https://darpana.theyashsawarkar.dev/" class="">darpana <span>phone, mirrored</span></a></div></div></div>
-<div class="bottom"><span>dvarapala is free software under the MIT license.</span><a href="https://github.com/Theyashsawarkar/dvarapala">Source</a><a href="https://github.com/Theyashsawarkar/dvarapala/issues">Report a problem</a><a href="changelog.html">Changelog</a><span>Part of <a href="https://vayu.theyashsawarkar.dev/">Vayu</a>.</span></div></footer>
-<script>
-document.querySelectorAll('pre.code').forEach(p=>{const b=document.createElement('button');b.className='copy';b.type='button';b.textContent='Copy';
-b.onclick=()=>{navigator.clipboard.writeText(p.querySelector('code').innerText).then(()=>{b.textContent='Copied';b.classList.add('done');setTimeout(()=>{b.textContent='Copy';b.classList.remove('done')},1400)})};p.appendChild(b)});
-const links=[...document.querySelectorAll('.toc a')];if(links.length){const hs=links.map(a=>document.getElementById(a.hash.slice(1))).filter(Boolean);
-const on=()=>{let cur=hs[0];for(const h of hs){if(h.getBoundingClientRect().top<120)cur=h}links.forEach(a=>a.classList.toggle('on',cur&&a.hash==='#'+cur.id))};
-addEventListener('scroll',on,{passive:true});on()}
-</script>
+
+<main class="wrap">
+  <section id="why" class="block" aria-labelledby="why-h">
+    <div class="head"><h2 id="why-h">Made to stay out of your way</h2><p>What dvarapala is built around.</p></div>
+    <div class="ideas glass"><div class="idea"><span class="orb" aria-hidden="true"><svg class="" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg></span><h3>You see exactly what runs</h3><p>Every command, and why the agent wants it.</p></div><div class="idea"><span class="orb" aria-hidden="true"><svg class="" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6Z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></svg></span><h3>Root or you, never mixed up</h3><p>Each command says whether it runs as root or as you.</p></div><div class="idea"><span class="orb" aria-hidden="true"><svg class="" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="3"/><path d="M11 18h2"/></svg></span><h3>Answer from your phone</h3><p>Approve on the laptop or on your phone.</p></div></div>
+  </section>
+  <section id="features" class="block" aria-labelledby="features-h">
+    <div class="head"><h2 id="features-h">What it does</h2><p>Everything dvarapala does, in one list.</p></div>
+    <div class="group glass"><div class="feats"><div class="feat"><b>You see exactly what runs</b><span>every command as it will run, under the agent's one-line reason for it, and a checkbox on each.</span></div><div class="feat"><b>Root or you, never mixed up</b><span>every command carries a ROOT (red) or YOU badge and its number in the run order.</span></div><div class="feat"><b>One password for the batch</b><span>, typed into a window the agent didn't start and can't read.</span></div><div class="feat"><b>Structured results</b><span>per-command state (<code>ok</code>, <code>failed</code>, <code>skipped</code>, <code>declined</code>), exit code, stdout and stderr, as JSON on stdout, with meaningful exit codes.</span></div><div class="feat"><b>Two ways in</b><span>JSON on stdin (or <code>--cmd</code>/<code>--why</code> pairs) for anything that runs shell commands, and an MCP server (<code>--mcp</code>) with one tool, <code>request_commands</code> (also under its old name, <code>request_root_commands</code>).</span></div><div class="feat"><b>Refuses tricks</b><span>requests with control characters or invisible Unicode (bidi overrides, zero-width) are rejected, so what you read is what runs.</span></div><div class="feat"><b>Audit trail</b><span>a root-only log of everything that ran, and your own log of every request, denied ones included.</span></div><div class="feat"><b>Expires</b><span>an unanswered request counts as denied after 10 minutes.</span></div><div class="feat"><b>Answer from your phone</b><span>with <a href="https://github.com/Theyashsawarkar/ekatva">ekatva</a> running, the request also shows on your paired phone.</span></div></div></div>
+  </section>
+  <section id="install" class="block" aria-labelledby="install-h">
+    <div class="head"><h2 id="install-h">Install dvarapala</h2><p>One line with kosha, or by hand from the repository.</p></div>
+    <div class="chan" role="radiogroup" aria-label="How to install" data-repo="Theyashsawarkar/dvarapala">
+      <button class="ch glass" type="button" role="radio" aria-checked="true" data-cmd="kosha install dvarapala">
+        <span class="top"><span class="dot" aria-hidden="true"></span><span class="name">With kosha</span><span class="ver" data-ver="stable"></span></span>
+        <span class="what">Vayu's package manager: the newest release, its dependencies, and updates with <code>kosha update</code>.</span>
+        <span class="tag good">The easy way</span></button>
+      <button class="ch glass" type="button" role="radio" aria-checked="false" tabindex="-1" data-cmd="git clone https://github.com/Theyashsawarkar/dvarapala ~/.local/share/dvarapala">
+        <span class="top"><span class="dot" aria-hidden="true"></span><span class="name">By hand</span><span class="ver">main</span></span>
+        <span class="what">Straight from the repository, without kosha. The guide has every step.</span>
+        <span class="tag wait">You keep it updated</span></button>
+    </div>
+    <pre class="snippet"><code id="install-cmd">kosha install dvarapala</code><button class="copy" type="button">Copy</button></pre>
+    <div class="checks">
+      
+      <div><h3>It does</h3><p class="row"><i class="ok" aria-hidden="true">✓</i><span>Installs the newest release of dvarapala</span></p><p class="row"><i class="ok" aria-hidden="true">✓</i><span>Brings what it depends on</span></p><p class="row"><i class="ok" aria-hidden="true">✓</i><span><code>kosha update</code> keeps it current; <code>kosha remove</code> takes it away</span></p></div>
+      <div><h3>If something fails</h3>
+        <p class="row"><i class="look" aria-hidden="true">!</i><span><code>kosha doctor</code> says what's wrong</span></p>
+        <p class="row"><i class="look" aria-hidden="true">!</i><span><a href="guide.html#troubleshooting">Troubleshooting</a> lists known problems</span></p>
+        <p class="row"><i class="look" aria-hidden="true">!</i><span><a href="https://github.com/Theyashsawarkar/dvarapala/issues">Report a problem</a> on GitHub</span></p></div>
+    </div>
+  </section>
+  <section id="docs" class="block" aria-labelledby="docs-h">
+    <div class="head"><h2 id="docs-h">Read more</h2></div>
+    <nav class="bento n4" aria-labelledby="docs-h"><a class="bx glass b-guide" href="guide.html"><h3>The guide</h3><p>Everything in one page: install, use, configure.</p><span class="art lines" aria-hidden="true"><span>What you see</span><span>For agents: sending a request</span><span>For agents: reading the result</span><span>For agents: over MCP</span><span>Telling your agent about it</span><span>What&#x27;s recorded</span></span></a><a class="bx glass b-tr" href="guide.html#troubleshooting"><h3>Troubleshooting</h3><p>Problems by what you see, each with its fix.</p></a><a class="bx glass b-adr" href="adr/index.html"><h3>Decisions</h3><p>13 recorded: what was chosen, and why.</p></a><a class="bx glass b-log" href="changelog.html"><h3>Changelog</h3><p>What changed and why, newest first.</p><span class="art logline"><time>Unreleased</time><span>The line to ekatva (phone answers) is made again if ekatva restarts while a request is unanswered, and the request offer</span></span></a></nav>
+  </section>
+  <section id="family" class="block" aria-labelledby="family-h">
+    <div class="head"><h2 id="family-h">Part of Vayu</h2><p>dvarapala is one of <a href="https://vayu.theyashsawarkar.dev/">Vayu</a>'s tools, a keyboard-driven Arch Linux desktop. Each is its own project; these sit beside it.</p></div>
+    <div class="group glass"><div class="list three-col"><a class="tool" href="https://kosha.theyashsawarkar.dev/"><img src="https://kosha.theyashsawarkar.dev/assets/logo.svg" alt="" width="40" height="40" loading="lazy"><div><b>kosha</b><span>package manager</span></div></a><a class="tool" href="https://nada.theyashsawarkar.dev/"><img src="https://nada.theyashsawarkar.dev/assets/logo.svg" alt="" width="40" height="40" loading="lazy"><div><b>nada</b><span>music player</span></div></a><a class="tool" href="https://drishya.theyashsawarkar.dev/"><img src="https://drishya.theyashsawarkar.dev/assets/logo.svg" alt="" width="40" height="40" loading="lazy"><div><b>drishya</b><span>video player</span></div></a><a class="tool" href="https://darshan.theyashsawarkar.dev/"><img src="https://darshan.theyashsawarkar.dev/assets/logo.svg" alt="" width="40" height="40" loading="lazy"><div><b>darshan</b><span>document viewer</span></div></a><a class="tool" href="https://sangam.theyashsawarkar.dev/"><img src="https://sangam.theyashsawarkar.dev/assets/logo.svg" alt="" width="40" height="40" loading="lazy"><div><b>sangam</b><span>pull requests in the terminal</span></div></a><a class="tool" href="https://narada.theyashsawarkar.dev/"><img src="https://narada.theyashsawarkar.dev/assets/logo.svg" alt="" width="40" height="40" loading="lazy"><div><b>narada</b><span>mail and chat in the terminal</span></div></a><a class="tool" href="https://pattan.theyashsawarkar.dev/"><img src="https://pattan.theyashsawarkar.dev/assets/logo.svg" alt="" width="40" height="40" loading="lazy"><div><b>pattan</b><span>ports and tunnels</span></div></a><a class="tool" href="https://nauka.theyashsawarkar.dev/"><img src="https://nauka.theyashsawarkar.dev/assets/logo.svg" alt="" width="40" height="40" loading="lazy"><div><b>nauka</b><span>Docker in the terminal</span></div></a></div></div>
+  </section>
+</main>
+
+<footer class="signoff">
+  <p class="sig">— Yash</p>
+  <p class="note">Thanks for looking. dvarapala is one of the tools I use every day in Vayu, and it's free and open source: use it on its own, or with the whole desktop.</p>
+  <div class="row">
+    <span class="small">© 2026 · <a href="https://theyashsawarkar.dev/">Yash Sawarkar</a> · part of <a href="https://vayu.theyashsawarkar.dev/">Vayu</a> · MIT licence</span>
+    <nav class="links" aria-label="Project">
+      <a class="fl gh" href="https://github.com/Theyashsawarkar/dvarapala" aria-label="GitHub"><span class="ic"><svg class="" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg></span><span class="lb" aria-hidden="true"><span class="t">GitHub</span></span></a>
+      <a class="fl rel" href="https://github.com/Theyashsawarkar/dvarapala/releases" aria-label="Releases"><span class="ic"><svg class="" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.6V4.5a1 1 0 0 1 1-1h8.1a1 1 0 0 1 .7.3l7.2 7.2a1 1 0 0 1 0 1.4l-8.1 8.1a1 1 0 0 1-1.4 0l-7.2-7.2a1 1 0 0 1-.3-.7Z"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/></svg></span><span class="lb" aria-hidden="true"><span class="t">Releases</span></span></a>
+      <a class="fl bug" href="https://github.com/Theyashsawarkar/dvarapala/issues" aria-label="Report a problem"><span class="ic"><svg class="" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6.5V5a4 4 0 0 1 8 0v1.5"/><rect x="6" y="6.5" width="12" height="13" rx="6"/><path d="M12 11v8.5M3 12h3M18 12h3M4 7l2.5 1.5M20 7l-2.5 1.5M4 18l2.5-1.5M20 18l-2.5-1.5"/></svg></span><span class="lb" aria-hidden="true"><span class="t">Report a problem</span></span></a>
+    </nav>
+  </div>
+</footer>
+<nav class="dock" aria-label="Sections">
+  <a class="home" href="index.html#top" aria-label="dvarapala, to the top"><img src="assets/logo.svg" alt="" width="34" height="34"></a>
+  <div class="tabs">
+    <a href="#tour"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10 9.5v5l4.5-2.5Z" fill="currentColor"/></svg><span class="lb">Tour</span></a>
+    <a href="#features"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.4 5 5.4.6-4 3.7 1.1 5.4L12 15.5l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6Z"/></svg><span class="lb">Features</span></a>
+    <a href="#install"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5"/><path d="M5 20h14"/></svg><span class="lb">Install</span></a>
+    <a href="#docs"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5c3-1.3 6.2-1.3 9.5.8 3.3-2.1 6.5-2.1 9.5-.8v13c-3-1.3-6.2-1.3-9.5.8-3.3-2.1-6.5-2.1-9.5-.8Z"/><path d="M12 6.3v13"/></svg><span class="lb">Docs</span></a>
+    <a href="https://github.com/Theyashsawarkar/dvarapala"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg><span class="lb">GitHub</span></a>
+  </div>
+</nav>
 </body>
 </html>

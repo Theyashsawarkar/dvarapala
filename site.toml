@@ -9,3 +9,22 @@ logo = "assets/logo.svg"
 shloka = "मोक्षद्वारे द्वारपालाश्चत्वारः परिकीर्तिताः ।\nशमो विचारः सन्तोषश्चतुर्थः साधुसङ्गमः ॥"
 shloka_meaning = "Four guardians stand at the door of freedom: calm, thinking it through, contentment and good company."
 shloka_source = "Yoga Vāsiṣṭha 2.11.59"
+
+# the home page (scripts/build-site.py): the pitch and three ideas
+lead = "AI agents ask for root. You decide."
+more = "An AI coding agent regularly needs something done as root: a package, a service, a file in /etc. dvarapala lets it ask: you see exactly what will run, approve each command, type your password once for the batch, and the agent gets structured results."
+
+[[ideas]]
+title = "You see exactly what runs"
+text = "Every command, and why the agent wants it."
+icon = "eye"
+
+[[ideas]]
+title = "Root or you, never mixed up"
+text = "Each command says whether it runs as root or as you."
+icon = "shield"
+
+[[ideas]]
+title = "Answer from your phone"
+text = "Approve on the laptop or on your phone."
+icon = "phone"
