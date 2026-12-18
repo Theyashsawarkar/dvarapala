@@ -28,3 +28,38 @@ icon = "shield"
 title = "Answer from your phone"
 text = "Approve on the laptop or on your phone."
 icon = "phone"
+
+# the tour on the home page (made by ~/dotfiles/tour: make.sh dvarapala /home/yash/.cache/vayu-tours/wt-pub/dvarapala); times in seconds
+[tour]
+len = 36
+label = "A 36 second tour of dvarapala: an agent asks first, tick only what you allow, root needs your password, deny, and nothing runs"
+
+[[tour.chapters]]
+t = 0
+name = "dvarapala"
+keys = []
+
+[[tour.chapters]]
+t = 12.4
+name = "An agent asks first"
+keys = []
+
+[[tour.chapters]]
+t = 17.6
+name = "Tick only what you allow"
+keys = ["j", "x"]
+
+[[tour.chapters]]
+t = 22.8
+name = "Root needs your password"
+keys = ["i"]
+
+[[tour.chapters]]
+t = 27.6
+name = "Deny, and nothing runs"
+keys = ["Esc"]
+
+[[tour.chapters]]
+t = 31.4
+name = "Install"
+keys = []
